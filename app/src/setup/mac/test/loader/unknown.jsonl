@@ -1,0 +1,40 @@
+{"type": "say", "text": "Pack: final_update_v2 (22 Dec 2026), 12 mods: Pro 422 Advanced, Cinema HUD, Face Track 120p, Film Sims 3D, Recipe Lab, Arri Curves, Full Touch Menu, 6K 24p/30p, Mods Tab Look, Open Gate 3:2, False Color, Fn Tiles."}
+{"type": "say", "text": "Keep the cable in until this is done. It can take a minute."}
+{"type": "say", "text": "Connecting to the camera ..."}
+{"type": "say", "text": "Starting the loader on the camera ..."}
+{"type": "progress", "text": "Sending the mods: 1 of 19", "share": 0.053, "done": false}
+{"type": "progress", "text": "Sending the mods: 2 of 19", "share": 0.105, "done": false}
+{"type": "progress", "text": "Sending the mods: 3 of 19", "share": 0.158, "done": false}
+{"type": "progress", "text": "Sending the mods: 4 of 19", "share": 0.211, "done": false}
+{"type": "progress", "text": "Sending the mods: 5 of 19", "share": 0.263, "done": false}
+{"type": "progress", "text": "Sending the mods: 6 of 19", "share": 0.316, "done": false}
+{"type": "progress", "text": "Sending the mods: 7 of 19", "share": 0.368, "done": false}
+{"type": "progress", "text": "Sending the mods: 8 of 19", "share": 0.421, "done": false}
+{"type": "progress", "text": "Sending the mods: 9 of 19", "share": 0.474, "done": false}
+{"type": "progress", "text": "Sending the mods: 10 of 19", "share": 0.526, "done": false}
+{"type": "progress", "text": "Sending the mods: 11 of 19", "share": 0.579, "done": false}
+{"type": "progress", "text": "Sending the mods: 12 of 19", "share": 0.632, "done": false}
+{"type": "progress", "text": "Sending the mods: 13 of 19", "share": 0.684, "done": false}
+{"type": "progress", "text": "Sending the mods: 14 of 19", "share": 0.737, "done": false}
+{"type": "progress", "text": "Sending the mods: 15 of 19", "share": 0.789, "done": false}
+{"type": "progress", "text": "Sending the mods: 16 of 19", "share": 0.842, "done": false}
+{"type": "progress", "text": "Sending the mods: 17 of 19", "share": 0.895, "done": false}
+{"type": "progress", "text": "Sending the mods: 18 of 19", "share": 0.947, "done": false}
+{"type": "progress", "text": "Sending the mods: 19 of 19", "share": 1.0, "done": true}
+{"type": "progress", "text": "The camera is installing them: 12 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 11 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 10 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 9 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 8 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 7 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 6 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 5 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 4 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 3 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 2 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them: 1 s", "share": null, "done": false}
+{"type": "progress", "text": "The camera is installing them.", "share": null, "done": true}
+{"type": "say", "text": "Reading the camera's receipt ..."}
+{"type": "say", "text": "Connecting again to read the camera's receipt ..."}
+{"type": "say", "text": "Closing the connection ..."}
+{"type": "result", "state": "UNKNOWN", "why": "The mods were sent, but the camera did not come back on USB, so its receipt could not be read.", "detail": "", "steps": ["Unplug the cable, wait for the live picture, then count to 20.", "Press MENU, close the menu again, and press MENU once more.", "Go to the last tab. Tab 7 called MODS means the mods are installed. No tab 7 means they are not.", "To have it confirmed, plug the cable in, wait 10 seconds and click Get the logs on the page Help.", "If there is no tab 7: unplug, battery out, power switch ON for 5 seconds and OFF, wait 10 seconds, battery in, then run the load again."], "notes": ["Saved in camera_logs/load_20261225_121459/"]}

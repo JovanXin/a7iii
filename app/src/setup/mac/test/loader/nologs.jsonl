@@ -1,0 +1,2 @@
+{"type": "say", "text": "Reading the logs. Nothing on the camera is changed ..."}
+{"type": "result", "state": "NO LOGS", "why": "The USB connection broke before all logs were read.", "detail": "GenericUsbException()", "steps": ["Unplug the cable, switch the camera off and on, and wait for the live picture.", "Plug the cable in, wait 10 seconds and run Get the logs again."], "notes": ["No mod has written a log yet.", "The USB connection broke before all logs were read. (GenericUsbException())", "You can unplug the cable.", "Saved in camera_logs/logs_20261225_121459/"]}

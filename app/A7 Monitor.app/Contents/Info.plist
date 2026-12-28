@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.a7monitor</string>
+<key>CFBundleName</key><string>A7 Monitor</string>
+<key>CFBundleExecutable</key><string>A7 Monitor</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSLocalNetworkUsageDescription</key><string>A7 Monitor talks to your camera over Wi-Fi and can show the monitor on your phone or tablet.</string>
+<key>NSBonjourServices</key><array><string>_http._tcp</string></array>
+<key>NSCameraUsageDescription</key><string>A7 Monitor reads the live picture from your Sony camera over USB.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

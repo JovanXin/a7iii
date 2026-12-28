@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A7 Monitor</title>
+<body style="margin:0;background:#000;color:#eee;font:15px system-ui;text-align:center">
+<img id="p" style="max-width:100%;max-height:90vh" alt=""><div id="w"></div>
+<div id="l" hidden><input id="pin" inputmode="numeric" placeholder="PIN"><button onclick="login()">OK</button></div>
+<script>
+let n=0,v=0;const $=i=>document.getElementById(i),sleep=t=>new Promise(r=>setTimeout(r,t));
+async function login(){await fetch('/api/login',{method:'POST',body:'pin='+$('pin').value})}
+async function live(){for(;;){try{const r=await fetch('/api/cam/live?after='+n);if(r.status==401){$('l').hidden=false;await sleep(1000);continue}$('l').hidden=true;
+ if(r.status==200){n=r.headers.get('X-Frame');const u=URL.createObjectURL(await r.blob()),o=$('p').src;$('p').onload=()=>o&&URL.revokeObjectURL(o);$('p').src=u}}catch(e){await sleep(1000)}}}
+async function state(){for(;;){try{const r=await fetch('/api/cam/state?after='+v);if(r.ok){const s=await r.json();v=s.v;$('w').textContent=s.why||s.link}else await sleep(1000)}catch(e){await sleep(1000)}}}
+live();state();
+</script>

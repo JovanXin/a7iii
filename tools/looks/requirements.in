@@ -1,0 +1,4 @@
+# Direct dependencies. requirements.txt is generated from this file:
+#   uv pip compile --python-version 3.12 --python-platform macos --generate-hashes requirements.in -o requirements.txt
+numpy==2.5.5
+pillow==13.0.0

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.a7mods</string>
+<key>CFBundleName</key><string>A7 Mods</string>
+<key>CFBundleExecutable</key><string>A7 Mods</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleIconName</key><string>AppIcon</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>NSAccentColorName</key><string>AccentColor</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSDesktopFolderUsageDescription</key><string>A7 Mods reads the .cube file you chose.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>A7 Mods reads the .cube file you chose.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>A7 Mods reads the .cube file you chose.</string>
+</dict></plist>

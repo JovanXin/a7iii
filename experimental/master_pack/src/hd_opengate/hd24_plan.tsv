@@ -1,0 +1,82 @@
+# HD 24p Open Gate, planned changes for firmware 4.04. PLAN ONLY, never written by any mod, never on a camera. PA = address in av-cam - 0x60000000
+PA	bytes	stock	planned	group	note
+0x035d6432	1	14	0e	coordinates	CalcRC aspect branch, the byte R726 changes too
+0x03e0e21a	2	047a	0546	front-end record 12	+0x002 lines before the scaler; record 28 has 1350
+0x03e0e222	2	0470	053c	front-end record 12	+0x00a lines before the scaler; record 28 has 1340
+0x03e0e22a	2	0464	0530	front-end record 12	+0x012 lines before the scaler; record 28 has 1332
+0x03e0e22e	2	0470	053c	front-end record 12	+0x016 lines before the scaler; record 28 has 1340
+0x03e0e236	2	0470	053c	front-end record 12	+0x01e lines before the scaler; record 28 has 1340
+0x03e0e23e	2	0464	0530	front-end record 12	+0x026 lines before the scaler; record 28 has 1332
+0x03e0e242	2	0470	053c	front-end record 12	+0x02a lines before the scaler; record 28 has 1340
+0x03e0e24a	2	0470	053c	front-end record 12	+0x032 lines before the scaler; record 28 has 1340
+0x03e0e252	2	0464	0530	front-end record 12	+0x03a lines before the scaler; record 28 has 1332
+0x03e0e2c2	2	0470	053c	front-end record 12	+0x0aa lines before the scaler; record 28 has 1340
+0x03e0e2ca	2	0470	053c	front-end record 12	+0x0b2 lines before the scaler; record 28 has 1340
+0x03e0e2d2	2	0464	0530	front-end record 12	+0x0ba lines before the scaler; record 28 has 1332
+0x03e0e2d6	2	0470	053c	front-end record 12	+0x0be lines before the scaler; record 28 has 1340
+0x03e0e2de	2	0470	053c	front-end record 12	+0x0c6 lines before the scaler; record 28 has 1340
+0x03e0e2e6	2	0464	0530	front-end record 12	+0x0ce lines before the scaler; record 28 has 1332
+0x03e0e320	2	047a	0546	front-end record 12	+0x108 lines before the scaler; record 28 has 1350
+0x03e0e32c	2	0479	0545	front-end record 12	+0x114 lines before the scaler; record 28 has 1349
+0x03e0e334	2	0479	0545	front-end record 12	+0x11c lines before the scaler; record 28 has 1349
+0x03e0e35c	2	047a	0546	front-end record 12	+0x144 lines before the scaler; record 28 has 1350
+0x03e0e364	2	0479	0545	front-end record 12	+0x14c lines before the scaler; record 28 has 1349
+0x03e0e36c	2	0479	0545	front-end record 12	+0x154 lines before the scaler; record 28 has 1349
+0x03e0e374	2	0479	0545	front-end record 12	+0x15c lines before the scaler; record 28 has 1349
+0x03e0e378	2	047a	0546	front-end record 12	+0x160 lines before the scaler; record 28 has 1350
+0x03e0e3a8	2	047d	0549	front-end record 12	+0x190 lines before the scaler; record 28 has 1353
+0x03e0e3b0	2	0479	0545	front-end record 12	+0x198 lines before the scaler; record 28 has 1349
+0x03e0e3b8	2	0479	0545	front-end record 12	+0x1a0 lines before the scaler; record 28 has 1349
+0x03e0e3c0	2	0479	0545	front-end record 12	+0x1a8 lines before the scaler; record 28 has 1349
+0x03e0e3c8	2	0479	0545	front-end record 12	+0x1b0 lines before the scaler; record 28 has 1349
+0x03e0e3d0	2	0479	0545	front-end record 12	+0x1b8 lines before the scaler; record 28 has 1349
+0x03e0e3d4	2	047b	0547	front-end record 12	+0x1bc lines before the scaler; record 28 has 1351
+0x03e0e3d8	2	047d	0549	front-end record 12	+0x1c0 lines before the scaler; record 28 has 1353
+0x03e0e3dc	2	047d	0549	front-end record 12	+0x1c4 lines before the scaler; record 28 has 1353
+0x03e0e3e4	2	0479	0545	front-end record 12	+0x1cc lines before the scaler; record 28 has 1349
+0x03e0e3ec	2	047d	0549	front-end record 12	+0x1d4 lines before the scaler; record 28 has 1353
+0x03e0e3fc	2	047f	054b	front-end record 12	+0x1e4 lines before the scaler; record 28 has 1355
+0x03e0e404	2	046f	053b	front-end record 12	+0x1ec lines before the scaler; record 28 has 1339
+0x03e0e41a	2	0470	053c	front-end record 12	+0x202 lines before the scaler; record 28 has 1340
+0x03e0e41e	2	0470	053c	front-end record 12	+0x206 lines before the scaler; record 28 has 1340
+0x03e0e426	2	1000	12df	front-end record 12	+0x20e vertical scaler step, keeps 1136 lines behind the scaler
+0x03e1a2fc	4	02660481	0266054d	transfer lists	img0: line count
+0x03e1a314	4	02070481	0207054d	transfer lists	img0: line count
+0x03e1a324	4	0207047c	02070548	transfer lists	img0: line count
+0x03e1a354	4	01f70479	01f70545	transfer lists	img0: line count
+0x03e1a39c	4	006a0101	00040101	transfer lists	img0: picture origin 106 -> 4 (R726 ends on 4 as well)
+0x03e1a3a4	4	04810000	054d0000	transfer lists	img0: line count
+0x03e1a3d4	4	046f0000	053b0000	transfer lists	img0: line count
+0x03e1a3ec	4	04810000	054d0000	transfer lists	img0: line count
+0x03e1a41c	4	046f0000	053b0000	transfer lists	img0: line count
+0x03e1a45c	4	04810000	054d0000	transfer lists	img0: line count
+0x03e1a484	4	01f7046f	01f7053b	transfer lists	img0: line count
+0x03e1a494	4	04810000	054d0000	transfer lists	img0: line count
+0x03e1a50c	4	01f7046f	01f7053b	transfer lists	img0: line count
+0x03e1b120	4	020904bf	0209058b	transfer lists	lnkw: line count
+0x03e1c24c	4	038d0481	038d054d	transfer lists	trs: line count
+0x03e1c2c4	4	04810000	054d0000	transfer lists	trs: line count
+0x03e1d190	4	0000047d	00000549	transfer lists	port5: line count
+0x03e1d6a4	4	000917d0	000ab630	transfer lists	mux0: lines x 520
+0x03e1d9bc	4	020904bf	0209058b	transfer lists	lnkw: line count
+0x03e1dd34	4	0208047c	02080548	transfer lists	of0: line count
+0x03e1dd44	4	0207047c	02070548	transfer lists	of0: line count
+0x03e1dd54	4	3ffe047a	3ffe0546	transfer lists	of0: line count
+0x03e1ddb4	4	000123bc	00015788	transfer lists	of0: lines x 65 - 1
+0x03e1de7c	4	036304bf	0363058b	transfer lists	lnk0: line count
+0x03e1deb4	4	030904bf	0309058b	transfer lists	lnk0: line count
+0x03e1df04	4	01f904b7	01f90583	transfer lists	lnk0: line count
+0x03e1df84	4	04bf0000	058b0000	transfer lists	lnk0: line count
+0x03e1e804	4	0000047d	00000549	transfer lists	port9: line count
+0x03e1e890	4	000004cd	00000599	transfer lists	rcv0: line count
+0x03e1e8c0	4	017d04cd	017d0599	transfer lists	rcv0: line count
+0x03e1e8f0	4	017d04cb	017d0597	transfer lists	rcv0: line count
+0x03e21130	4	00000482	0000054e	timing 24p	ROM row 19, second line count
+0x04200954	4	00000482	0000054e	timing 24p	runtime row 19 (built at power-on), second line count
+0x046f04e5	1	16	1a	sensor column 17	register 0x0012 as for code 0x44
+0x046f0665	1	04	00	sensor column 17	register 0x002c as for code 0x44
+0x046f067d	1	11	15	sensor column 17	register 0x002e as for code 0x44
+0x046f13cd	1	73	41	sensor column 17	register 0x0728 first line 371 -> 65
+0x046f13e5	1	01	00	sensor column 17	register 0x0729
+0x046f13fd	1	39	9f	sensor column 17	register 0x072a count 569 -> 671
+0x046f1415	1	02	02	sensor column 17	register 0x072b (unchanged)

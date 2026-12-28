@@ -1,0 +1,450 @@
+{
+ "about": "Plain-word data for the app A7 Mods. Names, pages, options and defaults are not in here: setup.py reads them from the .mod files of the pack. The order of this list is the order for testing: first the 12 of the repository, then ours, from the ones that only draw to the ones that press the shutter. ran: the files that ran on a real A7 III, by the start of a checksum that leaves out what a mod starts with; every other file counts as simulated. uses: an option that needs one of the camera's buttons.",
+ "groups": [
+  {"id": "screen", "name": "Help on the screen"},
+  {"id": "colour", "name": "Colours and looks"},
+  {"id": "video", "name": "Recording video"},
+  {"id": "photo", "name": "Photos"},
+  {"id": "focus", "name": "Focus and faces"},
+  {"id": "menu", "name": "Menus"},
+  {"id": "button", "name": "Buttons"},
+  {"id": "wifi", "name": "Wi-Fi"},
+  {"id": "test", "name": "Test tools"}
+ ],
+ "mods": [
+  {
+   "id": "CinemaHUD", "group": "screen", "by": "abetllacer", "tested": "simulated", "kind": "switch", "start_ok": true,
+   "ran": {"6ab1d4b0ed729640": "real", "652e7f394e342bb3": "real"},
+   "what": "A red frame shows that the camera is recording. It also draws frame guides and a thirds grid on the rear screen.",
+   "how": [
+    "It is on right after loading. Press the record button: the red frame comes, and it goes away when the recording stops.",
+    "MENU → MODS → Cinema HUD: choose the red frame, the guide and where the guide sits.",
+    "With Fn Tiles on, Guides and Grid are in the Fn menu too, in movie mode."
+   ],
+   "needs": [],
+   "not_with": [],
+   "warning": "The author's version ran on real cameras. In our copy one fault is repaired: the red frame could stay on the screen after a recording. This small repair has only run in the simulator. Leave Frame Blink on Off at first.",
+   "original_warning": "After a recording the red frame can stay on the screen. The big pack has a copy in which this is repaired."
+  },
+  {
+   "id": "FalseColor", "group": "screen", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": true,
+   "ran": {"de8318fca94ba63a": "real", "39bdc26029cd920d": "real"},
+   "what": "Shows the exposure as colours on the rear screen. The recording, the viewfinder and HDMI stay normal.",
+   "how": [
+    "It is on right after loading, but its palette is Off, so you see nothing yet.",
+    "MENU → MODS → False Color → Palette: Rec709 for normal video, S-Log3 for a Picture Profile with S-Log3. Atomos and Skin are two more.",
+    "Legend shows what the colours mean.",
+    "With Fn Tiles on, the palette is in the Fn menu too, in movie mode."
+   ],
+   "needs": [],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "FnTiles", "group": "menu", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": true,
+   "ran": {"07257055c4ce4c29": "real"},
+   "what": "In movie mode, three tiles of the Fn menu switch False Color, the frame guides and the thirds grid. In photo modes they stay Sony's own.",
+   "how": [
+    "Do this once: MENU → Camera Settings2 → Function Menu Set. and put Drive Mode, Flash Mode and Wireless Flash into the menu.",
+    "Turn the dial to Movie and press Fn. The three tiles are now False Color, Guides and Grid.",
+    "Press the centre button on a tile to go through its choices."
+   ],
+   "needs": ["Function Menu Set.: Drive Mode, Flash Mode and Wireless Flash are in the Fn menu"],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "ModsTabLook", "group": "menu", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": true,
+   "ran": {"0a9fd2148a2cc86f": "real"},
+   "what": "Gives the MODS tab in the camera's menu its own icon.",
+   "how": ["It is on right after loading. There is nothing to set."],
+   "needs": [],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "MenuTouchFull", "group": "menu", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": false,
+   "ran": {"24ec76dc39f1908a": "real"},
+   "what": "Lets you use Sony's menus with your finger. The MODS pages still need the wheel.",
+   "how": [
+    "MENU → Setup → Touch Operation: On.",
+    "MENU → MODS → Full Touch Menu: ON.",
+    "Open one of Sony's menu pages and tap a line."
+   ],
+   "needs": ["Touch Operation: On"],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "ArriCurves", "group": "colour", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": false,
+   "ran": {"9996a4d1d4e4f00d": "real"},
+   "what": "Replaces the S-Log3 curve with another one: ARRI Classic, or a curve rebuilt from Sony's published S-Cinetone graphs.",
+   "how": [
+    "Choose a Picture Profile with S-Log3: PP8 or PP9.",
+    "MENU → MODS → Arri Curves → Curve: ARRI Classic or S-Cinetone.",
+    "Mod Status: ON. The live picture changes."
+   ],
+   "needs": ["Picture Profile: PP8 or PP9"],
+   "not_with": ["FilmSims3D", "RecipeLab", "SLog3Ext"],
+   "warning": "Only the curve changes. S-Cinetone here does not have Sony's own S-Cinetone colours."
+  },
+  {
+   "id": "Face120p", "group": "focus", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": false,
+   "ran": {"9af3f91dc91a818c": "real"},
+   "what": "Face detection and face priority in the autofocus also in HD 120p (100p with PAL).",
+   "how": [
+    "File Format: XAVC S HD. Record Setting: 120p 100M (100p 100M with PAL).",
+    "MENU → Camera Settings1 → Face/Eye AF Set.: Face/Eye Prty in AF: On, Face Dtct Frame Dsp: On.",
+    "MENU → MODS → Face Track 120p: ON. A frame sits on the face.",
+    "No frame? Change the Record Setting to something else and back."
+   ],
+   "needs": ["File Format: XAVC S HD", "Record Setting: 120p or 100p", "Face/Eye Prty in AF: On", "Face Dtct Frame Dsp: On"],
+   "not_with": ["OpenGate7M3"],
+   "warning": null
+  },
+  {
+   "id": "Pro422Advanced", "group": "video", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": false,
+   "ran": {"1241d56200ec09fc": "real"},
+   "what": "Records 4:2:2 10-bit with up to 200 Mbps: 4K in 24p and 30p, HD in 24p, 30p, 60p and 120p. The picture that comes from the sensor stays 8-bit; the file holds finer colour and more data.",
+   "how": [
+    "Movie mode. File Format: XAVC S 4K. Record Setting: 24p 100M or 30p 100M.",
+    "MENU → MODS → Pro 422 Advanced: set the line of your frame rate. If you only want 4K, set the line HD 60p to Stock.",
+    "Mod Status: ON.",
+    "Record 10 seconds and look at the clip on the Mac. The MODS page can say ON although the mod did not start."
+   ],
+   "needs": ["NTSC/PAL Selector: NTSC", "Record Setting: 24p 100M or 30p 100M for 4K"],
+   "not_with": ["Sixk2430", "EncoderModes", "Hdmi4kInfo"],
+   "warning": "The camera's own playback shows these clips with glitches. On the Mac they are fine. Together with Open Gate 3:2 it works in 4K 24p 100M only: try each alone first."
+  },
+  {
+   "id": "Sixk2430", "group": "video", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": false,
+   "ran": {"462a18e66b3aaadb": "real"},
+   "what": "Full HD video in 24p or 30p that is made from 6K, for finer detail.",
+   "how": [
+    "File Format: XAVC S HD. Record Setting: 24p 50M or 30p 50M.",
+    "MENU → MODS: Pro 422 Advanced and Open Gate 3:2 OFF, then 6K 24p/30p ON.",
+    "Power switch OFF, wait 5 seconds, ON. Leave the battery in.",
+    "When you switch the mod OFF, do the same again: power switch OFF, 5 seconds, ON."
+   ],
+   "needs": ["NTSC/PAL Selector: NTSC", "File Format: XAVC S HD", "Record Setting: 24p 50M or 30p 50M"],
+   "not_with": ["Pro422Advanced", "OpenGate7M3", "EncoderModes", "FilmSims3D"],
+   "warning": "Never choose XAVC S 4K while it is ON."
+  },
+  {
+   "id": "OpenGate7M3", "group": "video", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": false,
+   "ran": {"3ad4f7f128dc65e6": "real", "7429210bf237daa7": "real"},
+   "what": "Records the full 3:2 picture of the sensor in 4K 24p. The file is 3840 x 2160 with the picture squeezed into it, and it says 3:2 so that editors can show it right.",
+   "how": [
+    "File Format: XAVC S 4K. Record Setting: 24p 100M. 6K, Face Track 120p and Rear LCD 60fps are OFF.",
+    "Press Playback, then MENU → MODS → Open Gate 3:2 → Mod Status: ON. Half-press the shutter to go back.",
+    "With LV Desqueeze on Top, the picture touches the upper edge of the rear screen: Open Gate is in. Black bars above and below: it is out.",
+    "After every power switch OFF and ON: press Playback once, half-press the shutter, then record.",
+    "To switch it OFF: press Playback first again, then MENU → MODS → Open Gate 3:2 → Mod Status: OFF.",
+    "If your editor shows the clip squeezed, stretch its height to 118.5 %."
+   ],
+   "needs": ["NTSC/PAL Selector: NTSC", "File Format: XAVC S 4K", "Record Setting: 24p 100M"],
+   "not_with": ["Sixk2430", "Face120p", "RearLcd60fps", "EncoderModes", "Hdmi4kInfo"],
+   "warning": "Switch it ON and OFF only from Playback, never in movie mode and never while recording. If you skip the Playback step after a power OFF and ON, the clip gets a black strip at the bottom."
+  },
+  {
+   "id": "RecipeLab", "group": "colour", "by": "abetllacer", "tested": "real", "kind": "action", "start_ok": false,
+   "ran": {"9896e093e3cd3047": "real"},
+   "what": "77 colour recipes. A recipe sets the camera's own Creative Style, white balance, D-Range Optimizer and Picture Effect, and you see it in the live picture.",
+   "how": [
+    "Write down your own Creative Style, white balance, DRO and Picture Effect first.",
+    "MENU → MODS → Recipe Lab. The menu closes and a line in the picture shows the recipe.",
+    "Left and right go one recipe back or on, up and down go to the brand before or after.",
+    "The centre button keeps the recipe and closes the line. After 10 seconds without a press it closes by itself.",
+    "To choose again: MENU → MODS → Recipe Lab OFF, then ON."
+   ],
+   "needs": [],
+   "not_with": ["FilmSims3D", "ArriCurves"],
+   "warning": "A recipe changes real camera settings, and they stay, even when the battery was out. OFF sets factory values, not the ones you had before. Its author sometimes saw the camera restart with it. Our loader repairs a likely cause, but that has only run in the simulator. With the author's own loader, leave it ON until the battery comes out."
+  },
+  {
+   "id": "FilmSims3D", "group": "colour", "by": "abetllacer", "tested": "real", "kind": "action", "start_ok": false,
+   "ran": {"f7e604d12a7a22e1": "real"},
+   "what": "56 film looks for the live picture, JPEGs and video. RAW files stay as they are.",
+   "how": [
+    "Picture Profile: Off. For a look that is made for S-Log3: PP8.",
+    "MENU → MODS → Film Sims 3D. A line in the picture shows the look and its number.",
+    "Left and right go one look back or on, up and down go five.",
+    "The centre button keeps the look and closes the line. After 10 seconds without a press it closes by itself.",
+    "To choose again: MENU → MODS → Film Sims 3D OFF, then ON. OFF takes the look out."
+   ],
+   "needs": ["Picture Profile: Off, or PP8 for looks made for S-Log3", "Picture Effect: Off"],
+   "not_with": ["RecipeLab", "ArriCurves", "SLog3Ext", "Sixk2430"],
+   "warning": "Its author sometimes saw the camera restart with it. Our loader repairs a likely cause, but that has only run in the simulator. With the author's own loader, leave it ON until the battery comes out."
+  },
+  {
+   "id": "FrameLab", "group": "screen", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": true,
+   "what": "Thin lines on the live picture: what a 35, 50 or 85 mm lens would show, picture shapes such as 4:5, and grids. The lines are never in the photo.",
+   "how": [
+    "MENU → MODS → Frame Lab → Mod Status: ON. It starts with frames for 35, 50 and 85 mm.",
+    "For an Instagram portrait: Picture shape 4:5, Show the shape Outside 50%. Crop on the Mac later.",
+    "For the golden spiral: Grid Golden spiral, then change Turn shape, spiral until it ends at your subject."
+   ],
+   "needs": [],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "ExpoLab", "group": "screen", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": true,
+   "what": "One line that says how the exposure sits: brighter or darker than the camera would choose, how much is blown out or black, and how far you can still open up. In movie mode also the shutter angle.",
+   "how": [
+    "MENU → MODS → Expo Lab → Mod Status: ON.",
+    "EV: brighter (+) or darker (-) than the camera would choose. HI and LO: how much of the picture is blown out or black.",
+    "ROOM: how many stops you can still open up.",
+    "S-Log3 as bright as possible: open the aperture until ROOM is about 0.3 and HI is still 0.0 %."
+   ],
+   "needs": [],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "FocusLab", "group": "focus", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "Shows the distance you are focused on, from where to where the photo is sharp, and the hyperfocal distance. If you like, one button sends the focus to infinity and another moves it in tiny steps.",
+   "how": [
+    "MENU → MODS → Focus Lab → Mod Status: ON. The box shows the distance.",
+    "For one button to infinity: set that button to Not set in Sony's Custom Key menu, then Go button: your button, Go to: Infinity.",
+    "Press the button on the live picture: AT INFINITY - HELD IN MF. Press it again and your autofocus is back.",
+    "Step button: a short press moves the focus one tiny step closer, holding it moves farther."
+   ],
+   "needs": ["Custom Key: the button you choose is Not set"],
+   "not_with": [],
+   "warning": "One button, one job: choose a button that no button mod uses, and not the trash button while Shot Lab's Mode is Focus pull. Focus Lab waits while Shot Lab moves the lens."
+  },
+  {
+   "id": "MotionLog", "group": "video", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "While you film, it writes down how the camera turned and how far the stabilised sensor moved. Gyroflow uses that to steady the clip on the Mac.",
+   "how": [
+    "Switch SteadyShot Off for clips that you want to steady this way.",
+    "MENU → MODS → Motion Log → Mod Status: ON, then film. The line at the top says MOTION and a number per second.",
+    "Stop and wait about 2 seconds until the line names the clip. Its file is on the card now, in the folder MOTION.",
+    "On the Mac, with the card in the reader: open Terminal, drag the file motion-gyroflow.sh from the mods folder into it, then the card, and press Return. It writes a .gcsv file beside each log.",
+    "In Gyroflow: open the clip, drop the .gcsv file on it, choose your lens, let it guess the orientation, then Auto sync and export.",
+    "Once, before the first real use, the scale of Sony's numbers has to be measured with a short test clip. The guide says how, under Motion Log."
+   ],
+   "needs": ["SteadyShot: Off for clips you want to steady with Gyroflow"],
+   "not_with": [],
+   "warning": "It steadies shake from picture to picture. It cannot remove the wobble inside one picture."
+  },
+  {
+   "id": "ShotLab", "group": "photo", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "uses": [{"option": "Mode", "choice": "Focus pull", "button": "Trash", "when": "in movie mode"}],
+   "what": "One press takes a whole set: focus stack, HDR bracket, HDR stack, photo series or a bulb timer. In movie mode it can pull the focus slowly from one point to another.",
+   "how": [
+    "Tripod, lens on AF, Drive Mode: Single Shooting.",
+    "MENU → MODS → Shot Lab: choose the Mode and its settings, then Mod Status: ON.",
+    "Half-press the shutter: the box says what the next press will do. Press once.",
+    "Another half press or MENU stops a running set.",
+    "After an HDR set on M, turn the dial back to M before you switch the mod OFF. Otherwise the shutter speed stays changed."
+   ],
+   "needs": ["Drive Mode: Single Shooting", "Lens on AF"],
+   "not_with": ["PreCapture", "MultiShot"],
+   "warning": "It presses the shutter and moves the focus by itself. With the Mode Focus pull it needs the trash button in movie mode: leave Button Trash on Off then, and choose another button in Focus Lab."
+  },
+  {
+   "id": "PreCapture", "group": "photo", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "Saves photos from before you pressed. While you hold the shutter half-way, the camera takes photos but saves none; when you press all the way, the last ones from before the press are saved too.",
+   "how": [
+    "Mode dial on P, A, S or M. Drive Mode: Cont. Shooting: Hi. Silent Shooting: On.",
+    "MENU → MODS → Pre-Capture → Mod Status: ON.",
+    "Hold the shutter half-way. The box says READY, how many photos it has and how far back they go.",
+    "When it happens, press all the way. The photos from before the press are saved too.",
+    "Letting go without pressing saves nothing.",
+    "Switch the mod OFF only when the access light is out."
+   ],
+   "needs": ["Drive Mode: Cont. Shooting: Hi", "Silent Shooting: On"],
+   "not_with": ["ShotLab", "MultiShot"],
+   "warning": null
+  },
+  {
+   "id": "MultiShot", "group": "photo", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "The camera merges 4 photos into one JPEG with less noise. For dim light without a tripod.",
+   "how": [
+    "Mode dial on P, A, S or M. Drive Mode: Single Shooting. File Format: JPEG.",
+    "Switch DRO/Auto HDR, Picture Profile, Picture Effect, Silent Shooting and the flash off.",
+    "MENU → MODS → Multi Shot: Photos per press 4, Mod Status: ON.",
+    "Press and hold still until the box is gone. If it says NORMAL PHOTO, it also says why."
+   ],
+   "needs": ["File Format: JPEG", "Drive Mode: Single Shooting", "DRO/Auto HDR: Off", "Picture Profile: Off", "Picture Effect: Off", "Silent Shooting: Off"],
+   "not_with": ["ShotLab", "PreCapture"],
+   "warning": "Leave 12 experimental for last: in the virtual camera the photos were taken, but the finished picture never came."
+  },
+  {
+   "id": "LongClips", "group": "video", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "Lets a clip run past 29 minutes and 50 seconds: up to 1, 2 or 13 hours.",
+   "how": [
+    "MENU → MODS → Long Clips: choose the longest clip, then Mod Status: ON.",
+    "First record something unimportant for 35 minutes and play the end of the clip on the Mac.",
+    "MENU → Setup → Auto Pwr OFF Temp.: High helps the camera run longer."
+   ],
+   "needs": [],
+   "not_with": [],
+   "warning": "Sony's own switch-off for heat stays, so 4K may stop earlier. One hour at 100 Mbps needs about 45 GB, and clips over 4 GB need an SDXC card (64 GB or more)."
+  },
+  {
+   "id": "WiFiSync", "group": "wifi", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "Sends photos over Wi-Fi to the Mac or into the browser of a phone, without cable or app. It can also put the monitor app A7 Monitor on a phone.",
+   "how": [
+    "Once, for your own Wi-Fi: in TextEdit choose Format → Make Plain Text, type the two lines network=NAME and password=PASSWORD, and save it as WIFISYNC.TXT on the card, not in a folder. Without it the camera opens a network of its own.",
+    "MENU → MODS → Wi-Fi Sync → Mod Status: ON. The box on the screen shows an address and a PIN.",
+    "In any browser in the same Wi-Fi: type the address, then the PIN. You see your photos and save one, several or everything new.",
+    "On the Mac, to get everything new by itself: open Terminal, drag the file sync-photos.sh from the mods folder into it and press Return. The photos go to Pictures/A7III, one folder per day.",
+    "For A7 Monitor on a phone: Network: Sony remote, then Mod Status: ON. MENU → Network → Ctrl w/ Smartphone: On, then Connection. Join that network on the phone and open 192.168.122.1:8765/monitor in its browser."
+   ],
+   "needs": ["Sony's own Wi-Fi functions are not running: Send to Smartphone, FTP, and Ctrl w/ Smartphone unless Network is Sony remote"],
+   "not_with": [],
+   "warning": "The Wi-Fi password stays readable on that card. While you film or shoot, the transfer waits."
+  },
+  {
+   "id": "RearLcd60fps", "group": "screen", "by": "AlphaPrism-dev", "tested": "real-elsewhere", "kind": "switch", "start_ok": false,
+   "ran": {"a0d40d915073a139": "real-elsewhere"},
+   "what": "The rear screen shows 60 pictures per second.",
+   "how": ["MENU → MODS → Rear LCD 60fps: ON."],
+   "needs": [],
+   "not_with": ["OpenGate7M3"],
+   "warning": "Switch it OFF before Open Gate 3:2 goes ON. Afterwards it may go on again."
+  },
+  {
+   "id": "SLog3Ext", "group": "colour", "by": "AlphaPrism-dev", "tested": "real-elsewhere", "kind": "switch", "start_ok": false,
+   "ran": {"2b7c18a4ab916d83": "real-elsewhere"},
+   "what": "More room for bright parts at the top of S-Log3.",
+   "how": [
+    "Choose a Picture Profile with S-Log3.",
+    "MENU → MODS → S-Log3 Ext: ON."
+   ],
+   "needs": ["A Picture Profile with S-Log3"],
+   "not_with": ["ArriCurves", "FilmSims3D"],
+   "warning": null
+  },
+  {
+   "id": "SilentShutterUnlock", "group": "photo", "by": "AlphaPrism-dev", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "Picture Profile, Picture Effect, Auto HDR, multi-frame noise reduction and flash also work with Silent Shooting.",
+   "how": [
+    "Choose the setting you want first, for example Auto HDR.",
+    "MENU → MODS → Silent Unlock: ON.",
+    "Then Silent Shooting: On. The line of your setting may stay grey in the menu."
+   ],
+   "needs": ["Silent Shooting: On, after the other setting"],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "Hdmi4kInfo", "group": "video", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "Keeps the shooting info on a monitor at the HDMI socket while the camera records 4K to the card. Without it, Sony shows the info on the camera only.",
+   "how": [
+    "MENU → Setup → HDMI Settings → HDMI Info. Display: Off. MENU → Setup → 4K Output Sel.: Memory Card+HDMI. 4K at 24p.",
+    "Pull the HDMI cable.",
+    "MENU → MODS → HDMI 4K Info → Mod Status: ON. Leave Face tracking on Off at first.",
+    "Plug the HDMI cable in. After every change in the mod, pull it and plug it in again."
+   ],
+   "needs": ["HDMI Info. Display: Off", "4K Output Sel.: Memory Card+HDMI", "4K at 24p"],
+   "not_with": ["OpenGate7M3", "Pro422Advanced"],
+   "warning": "Test it with a clip that does not matter: 1 minute first, then 20 minutes."
+  },
+  {
+   "id": "EncoderModes", "group": "video", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "Higher data rates, all-intra or 4:2:2 10-bit for the frame rates that Pro 422 Advanced leaves out, for example 4K with 150M or 300M and Full HD in 25p, 50p and 100p.",
+   "how": [
+    "File Format: XAVC S 4K with 100M, or XAVC S HD with 50M (100p: 100M). 25p, 50p and 100p need PAL.",
+    "MENU → MODS: Pro 422 Advanced, 6K 24p/30p and Open Gate 3:2 OFF.",
+    "Encoder Modes: choose the line you want, then Mod Status: ON.",
+    "Record 20 seconds and look at the clip on the Mac."
+   ],
+   "needs": ["For 150M and 200M a V30 card, for 300M a V60 card in slot 1"],
+   "not_with": ["Pro422Advanced", "Sixk2430", "OpenGate7M3"],
+   "warning": "amjadnab tested the values on their own A7 III. This mod with them has only run in the simulator."
+  },
+  {
+   "id": "HdProbe", "group": "test", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "A test tool. It only reads the numbers that a Full HD Open Gate would need and writes them into its log.",
+   "how": ["Leave it OFF unless you want to help with the research."],
+   "needs": [],
+   "not_with": [],
+   "warning": null
+  },
+  {
+   "id": "RawProbe", "group": "test", "by": "us", "tested": "simulated", "kind": "switch", "start_ok": false,
+   "what": "A test tool. It writes a tiny RAW clip of 384 x 208 dots to the card, to show what can be reached.",
+   "how": ["Leave it OFF unless you want to help with the research."],
+   "needs": [],
+   "not_with": [],
+   "warning": "There is a small risk that the camera restarts."
+  },
+  {
+   "id": "ButtonC1", "group": "button", "by": "us", "tested": "simulated", "kind": "button", "button": "C1", "start_ok": true,
+   "what": "Gives the button C1 a job from the other mods: favourite looks, the next film look or recipe, False Color, guides, or one of our mods ON and OFF.",
+   "how": [
+    "Once on the camera: MENU → Camera Settings2 → Custom Key, the line with the photo symbol → Custom Button 1 → press the right side of the wheel until the page says Others → Not set. Movie mode follows by itself, unless you gave that button something else on the line with the film symbol: set it to Not set there too.",
+    "Choose the job on the page Buttons, then make My setup and load it. On the camera you can change it too: MENU → MODS → Button C1.",
+    "Press C1 on the live picture. A short line says what it did.",
+    "Looks, recipes, guides, curves and Shot Lab modes: press for the next one, hold for off, hold again to get it back. False Color: press for on or off, hold for the next palette. The other jobs: press for ON, press again for OFF.",
+    "While a video is being recorded only False Color, Guides and Grid answer. Guides and Grid need movie mode, Pre-Capture and Multi Shot need photo mode.",
+    "One colour at a time: while a film look is on, a recipe or a curve answers NOT NOW. Hold the button of the film look first.",
+    "Recipes change real camera settings, and they stay. Off sets factory values, not your own: write yours down first (see Recipe Lab)."
+   ],
+   "needs": ["Custom Key: Custom Button 1 is Not set"],
+   "not_with": [],
+   "warning": "One button, one job: if Focus Lab uses C1 as its Go button or Step button, leave Button C1 on Off."
+  },
+  {
+   "id": "ButtonC2", "group": "button", "by": "us", "tested": "simulated", "kind": "button", "button": "C2", "start_ok": true,
+   "what": "Gives the button C2 a job from the other mods: favourite looks, the next film look or recipe, False Color, guides, or one of our mods ON and OFF.",
+   "how": [
+    "Once on the camera: MENU → Camera Settings2 → Custom Key, the line with the photo symbol → Custom Button 2 → press the right side of the wheel until the page says Others → Not set. Movie mode follows by itself, unless you gave that button something else on the line with the film symbol: set it to Not set there too.",
+    "Choose the job on the page Buttons, then make My setup and load it. On the camera you can change it too: MENU → MODS → Button C2.",
+    "Press C2 on the live picture. A short line says what it did.",
+    "Looks, recipes, guides, curves and Shot Lab modes: press for the next one, hold for off, hold again to get it back. False Color: press for on or off, hold for the next palette. The other jobs: press for ON, press again for OFF.",
+    "While a video is being recorded only False Color, Guides and Grid answer. Guides and Grid need movie mode, Pre-Capture and Multi Shot need photo mode.",
+    "One colour at a time: while a film look is on, a recipe or a curve answers NOT NOW. Hold the button of the film look first.",
+    "Recipes change real camera settings, and they stay. Off sets factory values, not your own: write yours down first (see Recipe Lab)."
+   ],
+   "needs": ["Custom Key: Custom Button 2 is Not set"],
+   "not_with": [],
+   "warning": "One button, one job: if Focus Lab uses C2 as its Go button or Step button, leave Button C2 on Off."
+  },
+  {
+   "id": "ButtonC3", "group": "button", "by": "us", "tested": "simulated", "kind": "button", "button": "C3", "start_ok": true,
+   "what": "Gives the button C3 a job from the other mods: favourite looks, the next film look or recipe, False Color, guides, or one of our mods ON and OFF.",
+   "how": [
+    "Once on the camera: MENU → Camera Settings2 → Custom Key, the line with the photo symbol → Custom Button 3 → press the right side of the wheel until the page says Others → Not set. Movie mode follows by itself, unless you gave that button something else on the line with the film symbol: set it to Not set there too.",
+    "Choose the job on the page Buttons, then make My setup and load it. On the camera you can change it too: MENU → MODS → Button C3.",
+    "Press C3 on the live picture. A short line says what it did.",
+    "Looks, recipes, guides, curves and Shot Lab modes: press for the next one, hold for off, hold again to get it back. False Color: press for on or off, hold for the next palette. The other jobs: press for ON, press again for OFF.",
+    "While a video is being recorded only False Color, Guides and Grid answer. Guides and Grid need movie mode, Pre-Capture and Multi Shot need photo mode.",
+    "One colour at a time: while a film look is on, a recipe or a curve answers NOT NOW. Hold the button of the film look first.",
+    "Recipes change real camera settings, and they stay. Off sets factory values, not your own: write yours down first (see Recipe Lab)."
+   ],
+   "needs": ["Custom Key: Custom Button 3 is Not set"],
+   "not_with": [],
+   "warning": "One button, one job: if Focus Lab uses C3 as its Go button or Step button, leave Button C3 on Off."
+  },
+  {
+   "id": "ButtonTrash", "group": "button", "by": "us", "tested": "simulated", "kind": "button", "button": "Trash", "start_ok": true,
+   "what": "Gives the trash button a job from the other mods: favourite looks, the next film look or recipe, False Color, guides, or one of our mods ON and OFF.",
+   "how": [
+    "Once on the camera: MENU → Camera Settings2 → Custom Key, the line with the photo symbol → Custom Button 4 → press the right side of the wheel until the page says Others → Not set. Movie mode follows by itself, unless you gave that button something else on the line with the film symbol: set it to Not set there too. Custom Button 4 is the trash button.",
+    "Choose the job on the page Buttons, then make My setup and load it. On the camera you can change it too: MENU → MODS → Button Trash.",
+    "Press the trash button on the live picture. A short line says what it did.",
+    "Looks, recipes, guides, curves and Shot Lab modes: press for the next one, hold for off, hold again to get it back. False Color: press for on or off, hold for the next palette. The other jobs: press for ON, press again for OFF.",
+    "While a video is being recorded only False Color, Guides and Grid answer. Guides and Grid need movie mode, Pre-Capture and Multi Shot need photo mode.",
+    "One colour at a time: while a film look is on, a recipe or a curve answers NOT NOW. Hold the button of the film look first.",
+    "Recipes change real camera settings, and they stay. Off sets factory values, not your own: write yours down first (see Recipe Lab)."
+   ],
+   "needs": ["Custom Key: Custom Button 4 is Not set"],
+   "not_with": [],
+   "warning": "One button, one job: if Focus Lab uses the trash button, or Shot Lab's Mode is Focus pull, leave Button Trash on Off."
+  },
+  {
+   "id": "NoTvNag", "group": "menu", "by": "abetllacer", "tested": "real", "kind": "switch", "start_ok": false,
+   "ran": {"52a0210f1e2cf83d": "real"},
+   "what": "Takes away the note about NTSC or PAL that comes after the camera is switched on. It is only in the pack of 20 December.",
+   "how": ["MENU → MODS → Remove NTSC/PAL Banner: ON."],
+   "needs": [],
+   "not_with": [],
+   "warning": null
+  }
+ ]
+}

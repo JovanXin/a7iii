@@ -1,0 +1,6 @@
+# The FilmSims3D.mod files this tool may change: sha256, then a description. Any other file is refused.
+# A new build of Film Sims 3D needs its own line (shasum -a 256 FilmSims3D.mod); then run the tests on its pack, see README.md.
+f7e604d12a7a22e1f73dbe3b6da8bfa64d2a24845d4318ef5aedab190b1ee58c  Film Sims 3D in the packs of 20 and 22 December 2026
+d34e967821886ff371cde6017886f28df3e41d1eeb4dae3724f279c669c98ee5  Film Sims 3D, new build of 23 December 2026
+2ee150b16ae49f0f7fe7a00b717c86bf336fcc2db9a88b768c47147e531e774c  Film Sims 3D, new build of 24 December 2026
+21d5172207c9d2f7c89eec98a2ad0d930772771d70275a0028ca58e9e587034e  Film Sims 3D in our own pack (lab_pack), 24 December 2026
