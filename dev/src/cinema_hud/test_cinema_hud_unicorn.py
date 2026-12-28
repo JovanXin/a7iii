@@ -1,0 +1,1046 @@
+#!/usr/bin/env python3
+"""Unicorn tests for CinemaHUD.mod (ILCE-7M3 4.04, experimental GPU postRender renderer).
+
+Emulates: syscalls (open/read/write/close/mmap2/nanosleep/clock_gettime/rt_sigprocmask/clone), /proc/self/maps,
+the read-only movie OSD plane (640x480 RGBA4444, mapped UC_PROT_READ to prove zero /dev/mem writes),
+WrapperSettingUtil::isMovieRecording, GraphicsEngine::sys_getInstance/postRender, ux_get_canvas,
+ux_set_scissor, ux_begin_scene, ux_end_scene, and GraphicsContext3DOGL::fillRect.
+BUILD_DIR = folder with the CinemaHUD.mod to test and its symbols.json (default build/).
+"""
+import json
+import os
+import pathlib
+import struct
+import sys
+import unittest
+
+from unicorn import (
+    Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_INTR, UC_HOOK_CODE,
+    UC_HOOK_MEM_WRITE_PROT, UC_PROT_READ, UC_PROT_EXEC, UC_PROT_ALL,
+)
+from unicorn.arm_const import (
+    UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4,
+    UC_ARM_REG_R5, UC_ARM_REG_R7, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
+)
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "mod_common"))
+from core_sim import CoreSim  # noqa: E402
+
+BUILD = pathlib.Path(os.environ.get("BUILD_DIR", HERE / "build"))
+MOD = BUILD / "CinemaHUD.mod"
+SYMS = json.loads((BUILD / "symbols.json").read_text())
+
+MOD_BASE, STACK_TOP = 0x50000000, 0x50400000
+ANON_BASE = 0x52000000           # keeper stack (mmap anon)
+OSD_VA, OSD2_VA = 0x51000000, 0x51200000
+GFXENG_VA = 0x54000000           # emulated ux::gfxeng::GraphicsEngine instance
+CANVAS_VA = 0x54010000           # emulated GraphicsContext3DOGL instance
+
+LIVE_VU, REF_VU = 0x18000000, 0x1436c000
+LIVE_OBJ, REF_OBJ = 0x19000000, 0x062c0000
+
+ISREC = LIVE_VU + 0x2eddb2
+ISREC_FP = bytes.fromhex("80b5162200af0323bde8804071f60dbb")
+
+OBJ_GET_INST   = LIVE_OBJ + 0x5e1078
+OBJ_POSTRENDER = LIVE_OBJ + 0x5e1426
+OBJ_GET_CANVAS = LIVE_OBJ + 0x60dfb0
+OBJ_SET_SCISS  = LIVE_OBJ + 0x611fb4
+OBJ_BEGIN_SC   = LIVE_OBJ + 0x6120e8
+OBJ_END_SC     = LIVE_OBJ + 0x61211e
+OBJ_FILL_RECT  = LIVE_OBJ + 0x812344
+
+POSTRENDER_FP = bytes.fromhex("90f83132b0b5054600af9bb1d0f82c32")
+OBJ_REDRAW = LIVE_OBJ + 0x5e1320   # GraphicsEngine full-redraw request (32-byte fingerprint)
+REDRAW_FP = bytes.fromhex("98b500af1ef72ce5044640b100f1740024f276fa48f209fc012384f8243298bd")
+# The two functions GraphicsEngine::render asks at its start, whole, with their literal (issue #12): run as they are
+OBJ_PAINT_ASK, OBJ_PAINT_DONE = LIVE_OBJ + 0x614ca8, LIVE_OBJ + 0x614cc0
+OBJ_PAINT_N = LIVE_OBJ + 0x12f3430    # the byte both use: full repaints still to do
+PAINT_ASK = bytes.fromhex("044b80b57b4400af1878003818bf012080bd00bf80e7cd00")
+PAINT_DONE = bytes.fromhex("044b80b57b4400af1a780ab1013a1a7080bd00bf68e7cd00")
+
+LR_SENT = 0x500ff000
+PLANE_PA, PLANE2_PA = 0xfe33a000, 0xfe3d0000
+OSD_BYTES = 640 * 480 * 2
+W, H = 640, 480
+COL_RED = (255, 0, 0, 255)
+COL_YELLOW = (255, 232, 0, 255)
+COL_CYAN = (0, 232, 255, 255)
+AVCAM_VA, AVCAM_PA = 0x55000000, 0x03e0d000   # page holding Open Gate's fe_rec_0a rows (read-only)
+DSQ_VA, DSQ_PA = 0x55100000, 0x03d7b000       # a13: page holding Open Gate's LV Desqueeze branch (read-only)
+DSQ_CTX_STOCK = bytes.fromhex("4368012b03d006d3022b0ed1")    # a17: at +0x22A; +0x22E = 03d0 stock / 05d0 desqueezed
+DSQ_CTX_ON = bytes.fromhex("4368012b05d006d3022b0ed1")
+TOP_VA, TOP_PA = 0x55200000, 0x03a6e000       # a19: page holding Open Gate a9's top site (read-only)
+TOP_CTX_STOCK = bytes.fromhex("012b3bd1408a122171f706f3")    # at +0x928; +0x92A..D = 3bd1 408a / 12d0 3ae0 (top)
+TOP_CTX_ON = bytes.fromhex("012b12d03ae0122171f706f3")
+OG_STOCK = (0x0d620c60, 0x0d400c60)
+OG_R726 = (0x0fd20c60, 0x0fb00c60)
+
+
+def guide_rect(gid):
+    """Python twin of cg_guide_rect (cinema_geom.h). a13: 4:3 panel, 16:9 picture 640 x 360 from row 60."""
+    ratios = {1: (239, 100), 2: (235, 100), 3: (4, 3), 4: (1, 1), 5: (4, 5), 6: (9, 16)}
+    num, den = ratios[gid]
+    if num * 9 >= den * 16:
+        h = min((640 * den + num // 2) // num, 360)
+        return (0, 60 + (360 - h) // 2, 640, h)
+    w = min((360 * num + den // 2) // den, 640)
+    return ((640 - w) // 2, 60, w, 360)
+
+
+def crop_rect(an, ad, og):
+    """Python twin of cg_crop_rect (cinema_geom.h): og 0 16:9 video, 1 Open Gate squeezed, 2 desqueezed (3:2 window),
+    3 desqueezed at the top (a19)."""
+    sn, sd = (3, 2) if og else (16, 9)
+    iy, ih = {2: (26, 428), 3: (0, 428)}.get(og, (60, 360))
+    rnd = lambda a, b: (a + b // 2) // b
+    if an * sd >= sn * ad:
+        h = min(rnd(ih * sn * ad, sd * an), ih)
+        return (0, iy + (ih - h) // 2, 640, h)
+    w = min(rnd(640 * an * sd, ad * sn), 640)
+    return ((640 - w) // 2, iy, w, ih)
+
+
+SOCIAL = {1: (1, 1), 2: (4, 5), 3: (9, 16), 4: (9, 16), 5: (4, 5), 6: (1, 1),
+          7: (4, 3), 8: (13, 9), 9: (14, 9), 10: (15, 9), 11: (166, 100), 12: (185, 100), 13: (235, 100)}
+COL_WHITE = (255, 255, 255, 255)   # solid since a18 (see-through lines blinked on camera)
+
+
+def thirds(og):
+    """Rule of thirds as the HUD draws it: two 1 px vertical lines, then two horizontal, over the picture."""
+    iy, ih = {2: (26, 428), 3: (0, 428)}.get(og, (60, 360))
+    out = []
+    for i in (1, 2):
+        out += [("rect", COL_WHITE, (640 * i // 3, iy, 1, ih)), ("rect", COL_WHITE, (0, iy + ih * i // 3, 640, 1))]
+    return out
+
+
+def outline(col, r):
+    x, y, w, h = r
+    return [("rect", col, (x, y, w, 2)), ("rect", col, (x, y + h - 2, w, 2)),
+            ("rect", col, (x, y + 2, 2, h - 4)), ("rect", col, (x + w - 2, y + 2, 2, h - 4))]
+
+
+class Cam:
+    def __init__(self, cfg=None, isrec_fp=True, postrender_fp=True, existing_cb=0, in_scene=0, redraw_fp=True,
+                 paint_fp=True):
+        raw = MOD.read_bytes()
+        (self.magic, ver, self.flags, name, csz, fnv, self.bss_size, self.on_off, self.off_off,
+         self.nh) = struct.unpack_from("<III32sIIIIII", raw, 0)
+        self.name = name.split(b"\0")[0].decode()
+        self.raw = raw
+        code = bytearray(raw[68 + self.nh * 40: 68 + self.nh * 40 + csz])
+        pos = 68 + self.nh * 40 + csz
+        m, nlib, nrel = struct.unpack_from("<IHH", raw, pos)
+        assert m == 0x31434c52
+        pos += 8
+        self.libs, bias = [], []
+        for _ in range(nlib):
+            lo, hi = struct.unpack_from("<II", raw, pos)
+            lname = raw[pos + 8: pos + 32].split(b"\0")[0].decode()
+            self.libs.append(lname)
+            if lname == "viewUnified2.so":
+                bias.append(LIVE_VU - lo)
+            elif lname == "libObj.so":
+                bias.append(LIVE_OBJ - lo)
+            else:
+                bias.append(0)
+            pos += 32
+        self.relocs = []
+        for _ in range(nrel):
+            e = struct.unpack_from("<I", raw, pos)[0]
+            pos += 4
+            off, li = e & 0xffffff, e >> 24
+            old = struct.unpack_from("<I", code, off)[0]
+            struct.pack_into("<I", code, off, (old + bias[li]) & 0xffffffff)
+            self.relocs.append((off, self.libs[li], old))
+        pos += 4  # RLC1 fnv
+        self.smnu_pos = pos
+        self.code_size = csz
+
+        self.uc = uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+        uc.mem_map(MOD_BASE, 0x100000)
+        uc.mem_map(STACK_TOP - 0x20000, 0x20000)
+        uc.mem_map(ANON_BASE, 0x20000)
+        # OSD buffers mapped READ-ONLY to guarantee zero /dev/mem writes!
+        for va in (OSD_VA, OSD2_VA):
+            uc.mem_map(va, 0x100000, UC_PROT_READ)
+        uc.mem_map(AVCAM_VA, 0x1000, UC_PROT_READ)   # av-cam page: READ-ONLY, any write is a test failure
+        uc.mem_map(DSQ_VA, 0x1000, UC_PROT_READ)     # a13: desqueeze branch page, READ-ONLY as well
+        uc.mem_map(TOP_VA, 0x1000, UC_PROT_READ)     # a19: top site page, READ-ONLY as well
+        uc.mem_map(GFXENG_VA, 0x1000, UC_PROT_ALL)
+        uc.mem_map(CANVAS_VA, 0x1000, UC_PROT_ALL)
+        uc.mem_map(LIVE_VU + 0x2ed000, 0x2000, UC_PROT_READ | UC_PROT_EXEC)
+        for pg in (0x5e1000, 0x60d000, 0x611000, 0x612000, 0x614000, 0x812000):
+            uc.mem_map(LIVE_OBJ + pg, 0x1000, UC_PROT_READ | UC_PROT_EXEC)
+        uc.mem_map(OBJ_PAINT_N & ~0xfff, 0x1000, UC_PROT_ALL)
+
+        uc.mem_write(MOD_BASE, bytes(code))
+        uc.mem_write(ISREC, ISREC_FP if isrec_fp else b"\x70\x47" * 8)
+        uc.mem_write(OBJ_POSTRENDER, POSTRENDER_FP if postrender_fp else b"\x70\x47" * 8)
+        uc.mem_write(OBJ_REDRAW, REDRAW_FP if redraw_fp else b"\x70\x47" * 16)
+        self.redraws = 0
+        uc.mem_write(OBJ_PAINT_ASK, PAINT_ASK)
+        uc.mem_write(OBJ_PAINT_DONE, PAINT_DONE if paint_fp else PAINT_DONE[:20] + b"\x6c" + PAINT_DONE[21:])
+        self.full = 0             # whole-screen repaints Sony made (render())
+        self.buffer = []          # what is left on Sony's offscreen buffer: every rect drawn since the last one
+        uc.mem_write(GFXENG_VA + 0x22c, struct.pack("<I", existing_cb))
+        uc.mem_write(CANVAS_VA + 0x404, bytes([in_scene]))
+        uc.mem_write(LR_SENT & ~0xfff, b"\0")
+
+        self.bss = MOD_BASE + SYMS["symbols"]["__smod_bss"]
+        self.set_cfg(cfg or self.defaults())
+        self.maps_plane = PLANE_PA
+        self.rec = 0
+        self.isrec_calls = 0
+        self.log = []
+        self.mmaps = []
+        self.files = {}
+        self.sleeps = 0
+        self.next_fd = 10
+        self.bad_writes = []
+        self.osd_writes = 0
+        self.now_ms = 0
+        self.gfx_events = []      # ("scissor", ...), ("begin", ...), ("end",), ("rect", color, rect)
+        self.gfxeng_null = False
+        self.canvas_null = False
+        self.core = None
+        self.avcam_maps = []      # (open flags, prot, length) of every av-cam page map
+        self.munmaps = []
+        self.avcam_fail = False
+        self.dsq_maps = []        # (open flags, prot, length) of every desqueeze-page map
+        self.set_og(OG_STOCK)
+        self.set_dsq(DSQ_CTX_STOCK)
+        self.set_top(TOP_CTX_STOCK)
+        self.top_maps = []
+
+        uc.hook_add(UC_HOOK_INTR, self._svc)
+        uc.hook_add(UC_HOOK_CODE, self._isrec, begin=ISREC, end=ISREC + 1)
+        for fn_addr in (OBJ_GET_INST, OBJ_GET_CANVAS, OBJ_SET_SCISS, OBJ_BEGIN_SC, OBJ_END_SC, OBJ_FILL_RECT):
+            uc.hook_add(UC_HOOK_CODE, self._obj_api, begin=fn_addr, end=fn_addr + 1)
+        uc.hook_add(UC_HOOK_MEM_WRITE_PROT, self._wr_prot)
+        uc.hook_add(UC_HOOK_CODE, self._redraw, begin=OBJ_REDRAW, end=OBJ_REDRAW + 1)
+
+    def _redraw(self, uc, addr, size, ud):
+        self.redraws += 1
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+    def submenu(self):
+        raw, p = self.raw, self.smnu_pos
+        m, cnt, cfg_off, _r, cfg_call = struct.unpack_from("<IBBHI", raw, p)
+        items = []
+        for i in range(cnt):
+            q = p + 12 + i * 136
+            oc, dv = raw[q], raw[q + 1]
+            label = raw[q + 4: q + 28].split(b"\0")[0].decode()
+            opts = [raw[q + 28 + k * 18: q + 46 + k * 18].split(b"\0")[0].decode() for k in range(oc)]
+            items.append((label, dv, opts))
+        return m, cfg_off, cfg_call, items
+
+    def defaults(self):
+        return [dv for _, dv, _ in self.submenu()[3]]
+
+    def set_og(self, words):
+        self.uc.mem_protect(AVCAM_VA, 0x1000, UC_PROT_ALL)
+        self.uc.mem_write(AVCAM_VA + 0x798, struct.pack("<I", words[0]))
+        self.uc.mem_write(AVCAM_VA + 0x7a0, struct.pack("<I", words[1]))
+        self.uc.mem_protect(AVCAM_VA, 0x1000, UC_PROT_READ)
+
+    def set_top(self, ctx):
+        self.uc.mem_protect(TOP_VA, 0x1000, UC_PROT_ALL)
+        self.uc.mem_write(TOP_VA + 0x928, ctx)
+        self.uc.mem_protect(TOP_VA, 0x1000, UC_PROT_READ)
+
+    def set_dsq(self, ctx):
+        self.uc.mem_protect(DSQ_VA, 0x1000, UC_PROT_ALL)
+        self.uc.mem_write(DSQ_VA + 0x22A, ctx)
+        self.uc.mem_protect(DSQ_VA, 0x1000, UC_PROT_READ)
+
+    def set_cfg(self, cfg):
+        self.uc.mem_write(self.bss, bytes(cfg))
+
+    def set_osd_opaque(self, opaque):
+        """Fill the emulated OSD buffer with transparent or opaque Sony menu pixels."""
+        self.uc.mem_protect(OSD_VA, 0x100000, UC_PROT_ALL)
+        px = struct.pack("<H", 0x222f if opaque else 0x0000)
+        self.uc.mem_write(OSD_VA, px * (W * H))
+        self.uc.mem_protect(OSD_VA, 0x100000, UC_PROT_READ)
+
+    def _wr_prot(self, uc, access, addr, size, value, ud):
+        if OSD_VA <= addr < OSD_VA + OSD_BYTES or OSD2_VA <= addr < OSD2_VA + OSD_BYTES:
+            self.osd_writes += 1
+        else:
+            self.bad_writes.append(addr)
+        return False
+
+    def _isrec(self, uc, addr, size, ud):
+        self.isrec_calls += 1
+        uc.reg_write(UC_ARM_REG_R0, self.rec)
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+    def _obj_api(self, uc, addr, size, ud):
+        r0 = uc.reg_read(UC_ARM_REG_R0)
+        r1 = uc.reg_read(UC_ARM_REG_R1)
+        r2 = uc.reg_read(UC_ARM_REG_R2)
+        r3 = uc.reg_read(UC_ARM_REG_R3)
+        if addr == OBJ_GET_INST:
+            uc.reg_write(UC_ARM_REG_R0, 0 if self.gfxeng_null else GFXENG_VA)
+        elif addr == OBJ_GET_CANVAS:
+            uc.reg_write(UC_ARM_REG_R0, 0 if self.canvas_null else CANVAS_VA)
+        elif addr == OBJ_SET_SCISS:
+            x = struct.unpack("<h", struct.pack("<H", r0 & 0xffff))[0]
+            y = struct.unpack("<h", struct.pack("<H", r1 & 0xffff))[0]
+            self.gfx_events.append(("scissor", x, y, r2 & 0xffff, r3 & 0xffff))
+        elif addr == OBJ_BEGIN_SC:
+            self.gfx_events.append(("begin", r0))
+        elif addr == OBJ_END_SC:
+            self.gfx_events.append(("end",))
+        elif addr == OBJ_FILL_RECT:
+            assert r0 == CANVAS_VA, f"fillRect bad canvas {r0:#x}"
+            col = tuple(uc.mem_read(r1, 4))
+            rect = struct.unpack("<hhhh", uc.mem_read(r2, 8))
+            self.gfx_events.append(("rect", col, rect))
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+    def _maps(self):
+        lines = [
+            "00008000-00100000 r-xp 00000000 1f:00 1 /usr/bin/im.elf",
+            "40000000-40096000 rw-s 22a80000 00:05 2 /dev/stream",
+        ]
+        if self.maps_plane:
+            lines.append("4a000000-4a096000 rw-s %08x 00:05 3 /dev/mem" % self.maps_plane)
+        lines.append("4b000000-4b096000 r--s fe500000 00:05 3 /dev/mem")
+        return ("\n".join(lines) + "\n").encode()
+
+    def loader(self):
+        """The real loader (components/core.bin) with this mod's record: core.press() = one press on the MODS page."""
+        self.core = CoreSim(self.uc, LR_SENT, STACK_TOP - 64, "Cinema HUD", MOD_BASE, self.code_size, self.bss_size,
+                            self.on_off, self.off_off, self.flags)
+        return self.core
+
+    def _svc(self, uc, intno, ud):
+        if self.core and self.core.owns(uc.reg_read(UC_ARM_REG_PC)):
+            return self.core.svc(uc)
+        r = [uc.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
+                                      UC_ARM_REG_R4, UC_ARM_REG_R5)]
+        n = uc.reg_read(UC_ARM_REG_R7)
+        ret = 0
+        if n == 5:   # open
+            path = bytes(uc.mem_read(r[0], 64)).split(b"\0")[0].decode()
+            fd = self.next_fd
+            self.next_fd += 1
+            self.files[fd] = [path, self._maps() if path == "/proc/self/maps" else b"", 0, r[1]]
+            ret = fd
+        elif n == 3:  # read
+            f = self.files[r[0]]
+            chunk = f[1][f[2]:f[2] + r[2]]
+            f[2] += len(chunk)
+            uc.mem_write(r[1], chunk)
+            ret = len(chunk)
+        elif n == 4:  # write
+            data = bytes(uc.mem_read(r[1], r[2]))
+            if self.files[r[0]][0].endswith("cinema_hud.log"):
+                self.log.append(data.decode().strip())
+            ret = len(data)
+        elif n == 6:  # close
+            self.files.pop(r[0], None)
+            ret = 0
+        elif n == 192:  # mmap2
+            length, prot, flags, fd, pgoff = r[1], r[2], r[3], r[4], r[5]
+            if flags & 0x20:  # MAP_ANONYMOUS
+                ret = ANON_BASE
+            elif (pgoff << 12) == TOP_PA:
+                self.top_maps.append((self.files[fd][3], prot, length))
+                ret = TOP_VA
+            elif (pgoff << 12) == DSQ_PA:
+                self.dsq_maps.append((self.files[fd][3], prot, length))
+                ret = DSQ_VA
+            elif (pgoff << 12) == AVCAM_PA:
+                self.avcam_maps.append((self.files[fd][3], prot, length))
+                ret = 0xfffffff3 if self.avcam_fail else AVCAM_VA   # -ENOMEM when asked to fail
+            else:
+                pa = pgoff << 12
+                self.mmaps.append((pa, length, prot))
+                ret = OSD_VA if pa == PLANE_PA else OSD2_VA
+        elif n == 91:  # munmap
+            self.munmaps.append((r[0], r[1]))
+            ret = 0
+        elif n == 162:  # nanosleep
+            self.sleeps += 1
+            ret = 0
+        elif n == 263:  # clock_gettime
+            uc.mem_write(r[1], struct.pack("<II", self.now_ms // 1000, (self.now_ms % 1000) * 1000000))
+            ret = 0
+        elif n == 120:  # clone (must NEVER be called now that CinemaHUD is threadless)
+            self.clone_calls = getattr(self, "clone_calls", 0) + 1
+            ret = 4242
+        elif n == 175:  # rt_sigprocmask
+            ret = 0
+        elif n == 144:  # msync: is the loader's record mapped?
+            ret = 0 if self.core and self.core.REC & ~0xfff <= r[0] and r[0] + r[1] <= self.core.REC + 0x1000 else -12
+        uc.reg_write(UC_ARM_REG_R0, ret & 0xffffffff)
+
+    def call(self, sym, *args):
+        uc = self.uc
+        uc.reg_write(UC_ARM_REG_SP, STACK_TOP - 64)
+        for i, a in enumerate(args):
+            uc.reg_write([UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3][i], a & 0xffffffff)
+        uc.reg_write(UC_ARM_REG_LR, LR_SENT | 1)
+        addr = MOD_BASE + SYMS["symbols"][sym]
+        uc.emu_start(addr | 1, LR_SENT, count=200000)
+        assert not self.bad_writes, f"bad writes: {[hex(x) for x in self.bad_writes]}"
+        assert self.osd_writes == 0, f"unexpected /dev/mem OSD write! count={self.osd_writes}"
+        return uc.reg_read(UC_ARM_REG_R0)
+
+    def post_render(self):
+        """Simulate Sony's GraphicsEngine::postRender calling our registered callback if enabled."""
+        en = self.uc.mem_read(GFXENG_VA + 0x231, 1)[0]
+        cb = struct.unpack("<I", self.uc.mem_read(GFXENG_VA + 0x22c, 4))[0]
+        if not en or not cb:
+            return False
+        uc = self.uc
+        uc.reg_write(UC_ARM_REG_SP, STACK_TOP - 64)
+        uc.reg_write(UC_ARM_REG_LR, LR_SENT | 1)
+        uc.emu_start(cb | 1, LR_SENT, count=200000)
+        assert not self.bad_writes, f"bad writes: {[hex(x) for x in self.bad_writes]}"
+        assert self.osd_writes == 0, f"unexpected /dev/mem OSD write! count={self.osd_writes}"
+        return True
+
+    def render(self, ms=66):
+        """One GraphicsEngine::render, ms later: Sony's own two functions decide on a full repaint; without one the
+        offscreen buffer keeps every old pixel. Then postRender. Returns the red rects on the buffer."""
+        def sony(fn):
+            self.uc.reg_write(UC_ARM_REG_SP, STACK_TOP - 64)
+            self.uc.reg_write(UC_ARM_REG_LR, LR_SENT | 1)
+            self.uc.emu_start(fn | 1, LR_SENT, count=100)
+            return self.uc.reg_read(UC_ARM_REG_R0)
+        self.now_ms += ms
+        if sony(OBJ_PAINT_ASK):
+            sony(OBJ_PAINT_DONE)
+            self.buffer = []
+            self.full += 1
+        self.gfx_events.clear()
+        self.post_render()
+        self.buffer += [e for e in self.gfx_events if e[0] == "rect"]
+        return [e for e in self.buffer if e[1] == COL_RED]
+
+    def paint_todo(self):
+        return self.uc.mem_read(OBJ_PAINT_N, 1)[0]
+
+    def ge_slot(self):
+        cb = struct.unpack("<I", self.uc.mem_read(GFXENG_VA + 0x22c, 4))[0]
+        en = self.uc.mem_read(GFXENG_VA + 0x231, 1)[0]
+        return cb, en
+
+
+class TestCinemaHudGpu(unittest.TestCase):
+    def test_01_header_submenu_relocs(self):
+        c = Cam()
+        self.assertEqual(c.name, "Cinema HUD")
+        self.assertEqual(c.nh, 0)  # zero .text hooks!
+        self.assertTrue(c.flags & 8, "auto-on: the loader switches it ON when the pack loads")
+        self.assertEqual(len(c.relocs), 12)
+        libs = [lib for _, lib, _ in c.relocs]
+        self.assertEqual(libs.count("viewUnified2.so"), 1)
+        self.assertEqual(libs.count("libObj.so"), 11)
+        self.assertIn(0x068a1321, [old for _, _, old in c.relocs], "full-redraw request")
+        self.assertIn(0x075b3430, [old for _, _, old in c.relocs], "Sony's count of full repaints")
+        m, cfg_off, cfg_call, items = c.submenu()
+        self.assertEqual(m, 0x554e4d53)
+        self.assertEqual(cfg_off, 0)
+        self.assertEqual([lbl for lbl, _, _ in items], ["Red Frame", "Frame Blink", "Social Guide", "Guide Area"])
+        self.assertEqual(items[3], ("Guide Area", 0, ["Auto", "16:9 video", "Open Gate 3:2"]))
+
+    def test_02_register_and_unregister_postrender(self):
+        c = Cam()
+        c.call("hud_life", 1)
+        cb, en = c.ge_slot()
+        expected_cb = (MOD_BASE + SYMS["symbols"]["hud_post_render_cb"]) | 1
+        hub_page = cb & ~0xfff
+        self.assertEqual(cb & 0xfff, 0x41)
+        self.assertEqual(struct.unpack("<I", c.uc.mem_read(hub_page, 4))[0], 0x31485250)  # "PRH1"
+        self.assertEqual(struct.unpack("<I", c.uc.mem_read(hub_page + 8, 4))[0], expected_cb)
+        self.assertEqual(en, 1)
+        self.assertTrue(any("hud_prfp 00000001" in x for x in c.log), c.log)
+        self.assertTrue(any("hud_pr_reg" in x for x in c.log))
+        # Turn OFF and toggle ON/OFF repeatedly: hub stays at [ge+0x22c] (never NULL -> avoids blx 0 race),
+        # while slot 0 is cleared to 0 on OFF (so mlv2_core load_code() can safely reload/zero BSS!) and restored on ON.
+        for _ in range(3):
+            c.call("hud_life", 0)
+            self.assertEqual(c.ge_slot(), (cb, 1))
+            self.assertEqual(struct.unpack("<I", c.uc.mem_read(hub_page + 8, 4))[0], 0)
+            c.gfx_events.clear()
+            c.post_render()
+            self.assertEqual(c.gfx_events, [])
+            # Simulate mlv2_core zeroing BSS on re-ON!
+            c.uc.mem_write(MOD_BASE + c.code_size + 16, b"\x00" * 256)
+            c.call("hud_life", 1)
+            self.assertEqual(c.ge_slot(), (cb, 1))
+            self.assertEqual(struct.unpack("<I", c.uc.mem_read(hub_page + 8, 4))[0], expected_cb)
+
+    def test_03_bad_postrender_fingerprint_fails_closed(self):
+        c = Cam(postrender_fp=False)
+        c.call("hud_life", 1)
+        self.assertEqual(c.ge_slot(), (0, 0))
+        self.assertTrue(any("hud_prfp 00000000" in x for x in c.log), c.log)
+
+    def test_04_chains_with_existing_callback(self):
+        # Put a valid Thumb stub (bx lr = 0x4770) as an existing mod's postRender callback
+        prev_cb = LIVE_OBJ + 0x60d100
+        self.addCleanup(lambda: None)
+        c = Cam(existing_cb=prev_cb | 1)
+        c.uc.mem_write(prev_cb, b"\x70\x47")
+        prev_hits = []
+        c.uc.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, ud: prev_hits.append(addr),
+                      begin=prev_cb, end=prev_cb + 1)
+        c.call("hud_life", 1)
+        cb, en = c.ge_slot()
+        self.assertEqual(cb & 0xfff, 0x41)
+        self.assertEqual(en, 1)
+        c.post_render()
+        self.assertEqual(len(prev_hits), 1)
+        # Turn OFF: hub stays at [ge+0x22c] (still forwards to prev_cb, slot 0 cleared to 0, never writes NULL)
+        c.call("hud_life", 0)
+        self.assertEqual(c.ge_slot(), (cb, 1))
+        prev_hits.clear(); c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual(len(prev_hits), 1)
+        self.assertEqual(c.gfx_events, [])
+
+    def test_05_red_frame_rec_and_standby(self):
+        c = Cam(cfg=[2, 0, 0], in_scene=0)  # Medium (4px) Red Frame, no blink, no social
+        c.call("hud_life", 1)
+        # Standby: rec = 0 -> nothing drawn
+        c.rec = 0
+        c.call("hud_step", 100)
+        self.assertEqual(c.mmaps[0][2], 1)  # PROT_READ only!
+        c.gfx_events.clear()
+        self.assertTrue(c.post_render())
+        self.assertEqual(c.gfx_events, [])
+
+        # Recording: rec = 1 -> 4 red border rects wrapped in scissor + begin_scene(NULL) + end_scene
+        c.rec = 1
+        c.call("hud_step", 400)
+        c.gfx_events.clear()
+        self.assertTrue(c.post_render())
+        self.assertEqual(c.gfx_events[0], ("scissor", 0, 0, 640, 480))
+        self.assertEqual(c.gfx_events[1], ("begin", 0))
+        self.assertEqual(c.gfx_events[-1], ("end",))
+        rects = [e for e in c.gfx_events if e[0] == "rect"]
+        self.assertEqual(rects, [
+            ("rect", COL_RED, (0, 0, 640, 4)),
+            ("rect", COL_RED, (0, 476, 640, 4)),
+            ("rect", COL_RED, (0, 4, 4, 472)),
+            ("rect", COL_RED, (636, 4, 4, 472)),
+        ])
+
+    def test_06_in_scene_already_active_skips_begin_end(self):
+        c = Cam(cfg=[1, 0, 0], in_scene=1)  # Thin (2px) Red Frame, already in scene
+        c.call("hud_life", 1)
+        c.rec = 1
+        c.call("hud_step", 100)
+        c.gfx_events.clear()
+        self.assertTrue(c.post_render())
+        self.assertEqual(c.gfx_events[0], ("scissor", 0, 0, 640, 480))
+        self.assertFalse(any(e[0] in ("begin", "end") for e in c.gfx_events))
+        rects = [e for e in c.gfx_events if e[0] == "rect"]
+        self.assertEqual(len(rects), 4)
+        self.assertEqual(rects[0], ("rect", COL_RED, (0, 0, 640, 2)))
+
+    def test_07_frame_blink_and_thicknesses(self):
+        c = Cam(cfg=[3, 1, 0], in_scene=0)  # Thick (8px), Blink ON
+        c.call("hud_life", 1)
+        c.rec = 1
+        c.now_ms = 100
+        c.call("hud_step", 100)  # 100/500 = 0 -> visible
+        c.gfx_events.clear()
+        c.post_render()
+        rects = [e for e in c.gfx_events if e[0] == "rect"]
+        self.assertEqual(rects[0], ("rect", COL_RED, (0, 0, 640, 8)))
+
+        c.now_ms = 600
+        c.call("hud_step", 600)  # 600/500 = 1 -> blink off
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual(c.gfx_events, [])
+
+    def test_08_social_guides_and_combined(self):
+        for opt, gid in ((1, 4), (2, 5), (3, 6)):
+            c = Cam(cfg=[2, 0, opt], in_scene=0)
+            c.call("hud_life", 1)
+            c.rec = 1
+            c.call("hud_step", 100)
+            c.gfx_events.clear()
+            c.post_render()
+            rects = [e for e in c.gfx_events if e[0] == "rect"]
+            self.assertEqual(len(rects), 8)  # 4 yellow social + 4 red frame
+            gx, gy, gw, gh = guide_rect(gid)
+            self.assertEqual(rects[0], ("rect", COL_YELLOW, (gx, gy, gw, 2)))
+            self.assertEqual(rects[1], ("rect", COL_YELLOW, (gx, gy + gh - 2, gw, 2)))
+            self.assertEqual(rects[4], ("rect", COL_RED, (0, 0, 640, 4)))
+
+    def test_09_overlay_busy_and_photo_mode_suppress_draw(self):
+        c = Cam(cfg=[2, 0, 1], in_scene=0)
+        c.call("hud_life", 1)
+        c.rec = 1
+        c.set_osd_opaque(True)
+        c.call("hud_step", 100)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual(c.gfx_events, [])
+
+        c.set_osd_opaque(False)
+        c.call("hud_step", 200)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual(len([e for e in c.gfx_events if e[0] == "rect"]), 8)
+
+        # Leave movie mode (no /dev/mem plane) -> stops drawing immediately
+        c.maps_plane = 0
+        c.call("hud_step", 800)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual(c.gfx_events, [])
+
+    def test_10_bad_isrec_fp_suppresses_red_frame_only(self):
+        c = Cam(cfg=[2, 0, 1], isrec_fp=False)
+        c.call("hud_life", 1)
+        c.rec = 1
+        c.call("hud_step", 100)
+        self.assertEqual(c.isrec_calls, 0)
+        c.gfx_events.clear()
+        c.post_render()
+        rects = [e for e in c.gfx_events if e[0] == "rect"]
+        self.assertEqual(len(rects), 4)
+        self.assertTrue(all(r[1] == COL_YELLOW for r in rects))
+
+    def test_11_periodic_pr_log_and_zero_threads(self):
+        c = Cam(cfg=[2, 0, 1], in_scene=1)
+        c.call("hud_life", 1)
+        self.assertEqual(getattr(c, "clone_calls", 0), 0)
+        c.now_ms = 100
+        c.post_render()
+        c.now_ms = 120
+        c.post_render()
+        c.now_ms = 10200
+        c.call("hud_step", 10200)
+        self.assertTrue(any("hud_pr 00020002" in x for x in c.log), c.log)
+        self.assertTrue(any("hud_pr_sc 00000002" in x for x in c.log), c.log)
+        self.assertEqual(getattr(c, "clone_calls", 0), 0)
+
+    def test_12_fn_tile_mailbox(self):
+        """FnTiles' Flash Mode tile (movie mode) = Social Guide, through the PRH1 hub mailbox."""
+        c = Cam(cfg=[0, 0, 0], in_scene=0)
+        c.call("hud_life", 1)
+        cb, _ = c.ge_slot()
+        mb = (cb & ~0xfff) + 0x100
+        rd = lambda a: struct.unpack("<I", c.uc.mem_read(a, 4))[0]
+        self.assertEqual(rd(mb), 0x31544e46)
+        self.assertEqual(rd(mb + 16), (MOD_BASE + SYMS["symbols"]["hud_tile_get"]) | 1)
+        self.assertEqual(rd(mb + 20), (MOD_BASE + SYMS["symbols"]["hud_tile_set"]) | 1)
+        self.assertEqual((rd(mb + 8), rd(mb + 12)), (0, 0), "False Color's tile untouched")
+        self.assertEqual(c.call("hud_tile_get"), 0)
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)                  # plane shown, no menu
+        for n, (v, gid) in enumerate(((3, 6), (1, 4), (2, 5))):
+            self.assertEqual(c.call("hud_tile_set", v), 1)
+            self.assertEqual(c.redraws, n + 1, "Sony asked to redraw the whole screen")
+            self.assertEqual(c.call("hud_tile_get"), v)
+            self.assertEqual(c.uc.mem_read(c.bss + 2, 1)[0], 0, "the loader's submenu byte is left alone")
+            c.gfx_events.clear()
+            c.post_render()                           # the very next frame, no step in between
+            rects = [e for e in c.gfx_events if e[0] == "rect"]
+            self.assertEqual(len(rects), 4, "only the new guide")
+            gx, gy, gw, gh = guide_rect(gid)
+            self.assertEqual(rects[0], ("rect", COL_YELLOW, (gx, gy, gw, 2)), v)
+        self.assertEqual(c.call("hud_tile_set", 2), 1)
+        self.assertEqual(c.redraws, 3, "same guide: no redraw")
+        self.assertEqual(c.call("hud_tile_set", 14), 0)
+        self.assertEqual(c.call("hud_tile_set", 0xffffffff), 0)
+        self.assertEqual(c.call("hud_tile_get"), 2)
+        self.assertEqual(c.call("hud_tile_set", 0), 1)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertFalse([e for e in c.gfx_events if e[0] == "rect"], "Off: no guide, at once")
+        c.call("hud_life", 0)
+        self.assertEqual((rd(mb + 16), rd(mb + 20)), (0, 0), "MODS OFF greys the tile")
+        self.assertEqual(c.call("hud_tile_get"), 0)
+        self.assertEqual(c.call("hud_tile_set", 1), 0, "OFF: picks refused")
+
+    def test_13_mods_change_keeps_the_tile_guide(self):
+        c = Cam(cfg=[2, 0, 0], in_scene=0)
+        c.call("hud_life", 1)
+        c.call("hud_tile_set", 3)
+        c.set_cfg([1, 0, 0])                          # Red Frame changed in MODS: loader rewrites all bytes
+        c.call("hud_cfg", 2)
+        self.assertEqual(c.call("hud_tile_get"), 3, "the tile's guide survives")
+        c.set_cfg([1, 0, 2])                          # Social Guide changed in MODS: MODS wins
+        r = c.redraws
+        c.call("hud_cfg", 2)
+        self.assertEqual(c.call("hud_tile_get"), 2)
+        self.assertEqual(c.redraws, r + 1)
+
+    def test_14_redraw_fingerprint_mismatch_never_calls_it(self):
+        c = Cam(cfg=[0, 0, 0], in_scene=0, redraw_fp=False)
+        c.call("hud_life", 1)
+        self.assertIn("hud_redraw_fp", [l[0] for l in c.log] if c.log and isinstance(c.log[0], tuple) else
+                      " ".join(map(str, c.log)))
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        self.assertEqual(c.call("hud_tile_set", 1), 1)
+        self.assertEqual(c.redraws, 0)
+        c.gfx_events.clear()
+        c.post_render()
+        gx, gy, gw, gh = guide_rect(4)
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"][0], ("rect", COL_YELLOW, (gx, gy, gw, 2)))
+
+    def test_15_combined_guides_16_9_video(self):
+        """Fn tile values 4..6: the 16:9 frame (cyan) and the crop (yellow); singles unchanged."""
+        for v in range(1, 7):
+            an, ad = SOCIAL[v]
+            if v <= 3:
+                self.assertEqual(crop_rect(an, ad, 0), guide_rect(3 + v), "same as the camera-tested singles")
+        c = Cam(cfg=[0, 0, 0, 0], in_scene=0)
+        c.call("hud_life", 1)
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        for v in range(1, 7):
+            self.assertEqual(c.call("hud_tile_set", v), 1)
+            c.gfx_events.clear()
+            c.post_render()
+            rects = [e for e in c.gfx_events if e[0] == "rect"]
+            want = (outline(COL_CYAN, (0, 60, 640, 360)) if v >= 4 else []) + outline(COL_YELLOW, crop_rect(*SOCIAL[v], 0))
+            self.assertEqual(rects, want, v)
+
+    def test_16_open_gate_auto_geometry(self):
+        """Auto: Open Gate R726 rows in av-cam -> crops of the 3:2 picture; read-only, mapped and unmapped."""
+        c = Cam(cfg=[0, 0, 0, 0], in_scene=0)
+        c.set_og(OG_R726)
+        c.call("hud_life", 1)
+        self.assertTrue(any("hud_og 02d20c60" in x for x in c.log), c.log)
+        self.assertTrue(any("hud_area 00000001" in x for x in c.log), c.log)
+        for flags, prot, length in c.avcam_maps:
+            self.assertEqual(flags, 0x80000, "O_RDONLY|O_CLOEXEC, no O_SYNC")
+            self.assertEqual((prot, length), (1, 4096), "PROT_READ, one page")
+        self.assertEqual(len(c.dsq_maps), len(c.avcam_maps), "desqueeze branch read once per Open Gate check")
+        for flags, prot, length in c.dsq_maps:
+            self.assertEqual((flags, prot, length), (0x80000, 1, 4096))
+        self.assertEqual(sorted(set(c.munmaps)), [(AVCAM_VA, 4096), (DSQ_VA, 4096)])
+        self.assertEqual(len(c.munmaps), len(c.avcam_maps) + len(c.dsq_maps), "every map is unmapped again")
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        expect = {4: ((0, 88, 640, 304), (200, 60, 240, 360)), 5: ((0, 88, 640, 304), (149, 60, 341, 360)),
+                  6: ((0, 88, 640, 304), (106, 60, 427, 360)), 3: (None, (200, 60, 240, 360))}
+        for v, (fr, cr) in expect.items():
+            self.assertEqual(c.call("hud_tile_set", v), 1)
+            self.assertEqual(crop_rect(*SOCIAL[v], 1), cr)
+            c.gfx_events.clear()
+            c.post_render()
+            rects = [e for e in c.gfx_events if e[0] == "rect"]
+            self.assertEqual(rects, (outline(COL_CYAN, fr) if fr else []) + outline(COL_YELLOW, cr), v)
+        # Open Gate OFF (rows back to stock): the next once-a-second check returns to 16:9, no redraw from the render
+        c.set_og(OG_STOCK)
+        r = c.redraws
+        c.now_ms += 1100
+        c.call("hud_step", c.now_ms)
+        self.assertEqual(c.redraws, r)
+        c.gfx_events.clear()
+        c.post_render()
+        rects = [e for e in c.gfx_events if e[0] == "rect"]
+        self.assertEqual(rects, outline(COL_YELLOW, crop_rect(9, 16, 0)))
+
+    def test_17_guide_area_forced_and_unknown(self):
+        c = Cam(cfg=[0, 0, 0, 2], in_scene=0)          # Open Gate 3:2 forced: no fe_rec read (desqueeze branch only)
+        c.call("hud_life", 1)
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        c.call("hud_tile_set", 4)
+        self.assertEqual(c.avcam_maps, [])
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"][0], ("rect", COL_CYAN, (0, 88, 640, 2)))
+        c.set_cfg([0, 0, 0, 1])                         # 16:9 video forced in MODS: redraw, normal geometry
+        r = c.redraws
+        c.call("hud_cfg", 2)
+        self.assertEqual(c.redraws, r + 1)
+        self.assertEqual(c.call("hud_tile_get"), 4, "the tile's guide survives")
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"][0], ("rect", COL_CYAN, (0, 60, 640, 2)))
+        # Auto with unknown rows (another Open Gate mode) or a failed map: 16:9 geometry, logged once
+        c2 = Cam(cfg=[0, 0, 0, 0], in_scene=0)
+        c2.set_og((0x0df60c60, 0x0dd40c60))
+        c2.call("hud_life", 1)
+        self.assertTrue(any("hud_og 03" in x for x in c2.log) and any("hud_og_w1" in x for x in c2.log), c2.log)
+        c2.now_ms += 100
+        c2.call("hud_step", c2.now_ms)
+        c2.call("hud_tile_set", 3)
+        c2.gfx_events.clear()
+        c2.post_render()
+        self.assertEqual([e for e in c2.gfx_events if e[0] == "rect"], outline(COL_YELLOW, crop_rect(9, 16, 0)))
+        c3 = Cam(cfg=[0, 0, 0, 0], in_scene=0)
+        c3.avcam_fail = True
+        c3.call("hud_life", 1)
+        self.assertTrue(any("hud_og 04" in x for x in c3.log), c3.log)
+        self.assertEqual(c3.munmaps, [], "nothing to unmap after a failed map")
+        n = len([x for x in c3.log if "hud_og" in x])
+        for k in range(3):
+            c3.now_ms += 1100
+            c3.call("hud_step", c3.now_ms)
+        self.assertEqual(len([x for x in c3.log if "hud_og" in x]), n, "a failure is logged once, not every second")
+
+
+    def test_18_open_gate_desqueeze_geometry(self):
+        """a13: Open Gate R726 + LV Desqueeze branch (07d0) -> crops of the 3:2 picture in Sony's 3:2 window."""
+        self.assertEqual(crop_rect(16, 9, 2), (0, 59, 640, 361))
+        self.assertEqual(crop_rect(9, 16, 2), (200, 26, 240, 428))
+        c = Cam(cfg=[0, 0, 0, 0], in_scene=0)
+        c.set_og(OG_R726)
+        c.set_dsq(DSQ_CTX_ON)
+        c.call("hud_life", 1)
+        self.assertTrue(any("hud_area 00000002" in x for x in c.log), c.log)
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        for v in (1, 2, 3, 4, 5, 6):
+            self.assertEqual(c.call("hud_tile_set", v), 1)
+            c.gfx_events.clear()
+            c.post_render()
+            rects = [e for e in c.gfx_events if e[0] == "rect"]
+            want = (outline(COL_CYAN, crop_rect(16, 9, 2)) if v >= 4 else []) + outline(COL_YELLOW, crop_rect(*SOCIAL[v], 2))
+            self.assertEqual(rects, want, v)
+        # desqueeze put back (Open Gate still on): next check -> squeezed geometry
+        c.set_dsq(DSQ_CTX_STOCK)
+        c.now_ms += 1100
+        c.call("hud_step", c.now_ms)
+        c.call("hud_tile_set", 3)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"], outline(COL_YELLOW, crop_rect(9, 16, 1)))
+
+    def test_19_desqueeze_read_only_when_open_gate(self):
+        """No Open Gate rows -> the branch is never read; a foreign context counts as not desqueezed."""
+        c = Cam(cfg=[0, 0, 0, 0], in_scene=0)
+        c.set_dsq(DSQ_CTX_ON)                         # branch patched but Open Gate rows stock: 16:9 geometry
+        c.call("hud_life", 1)
+        self.assertEqual(c.dsq_maps, [])
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        c.call("hud_tile_set", 3)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"], outline(COL_YELLOW, crop_rect(9, 16, 0)))
+        c2 = Cam(cfg=[0, 0, 0, 2], in_scene=0)        # forced Open Gate, context not Sony's: squeezed geometry
+        c2.set_dsq(bytes.fromhex("4368012b07d004d3022b06d2"))
+        c2.call("hud_life", 1)
+        c2.now_ms += 100
+        c2.call("hud_step", c2.now_ms)
+        c2.call("hud_tile_set", 3)
+        c2.gfx_events.clear()
+        c2.post_render()
+        self.assertEqual([e for e in c2.gfx_events if e[0] == "rect"], outline(COL_YELLOW, crop_rect(9, 16, 1)))
+        c3 = Cam(cfg=[0, 0, 0, 2], in_scene=0)        # forced Open Gate + desqueeze
+        c3.set_dsq(DSQ_CTX_ON)
+        c3.call("hud_life", 1)
+        self.assertTrue(any("hud_area 00000202" in x for x in c3.log), c3.log)
+
+    def test_20_sony_aspect_markers(self):
+        """Guides 7..13 = Sony's aspect markers, crops of the recorded picture (yellow), in all three geometries."""
+        self.assertEqual(crop_rect(4, 3, 0), (80, 60, 480, 360))
+        self.assertEqual(crop_rect(235, 100, 0), (0, 104, 640, 272))
+        self.assertEqual(crop_rect(185, 100, 0), (0, 67, 640, 346))
+        self.assertEqual(crop_rect(13, 9, 1), (12, 60, 616, 360), "Open Gate 3:2: 13:9 is narrower -> side lines")
+        self.assertEqual(crop_rect(14, 9, 1)[2], 640, "Open Gate 3:2: 14:9 is wider -> lines top and bottom")
+        for area, og in ((1, 0), (2, 1)):
+            c = Cam(cfg=[0, 0, 0, area], in_scene=0)
+            c.call("hud_life", 1)
+            c.now_ms += 100
+            c.call("hud_step", c.now_ms)
+            for v in range(7, 14):
+                self.assertEqual(c.call("hud_tile_set", v), 1)
+                self.assertEqual(c.call("hud_tile_get"), v)
+                c.gfx_events.clear()
+                c.post_render()
+                rects = [e for e in c.gfx_events if e[0] == "rect"]
+                self.assertEqual(rects, outline(COL_YELLOW, crop_rect(*SOCIAL[v], og)), (og, v))
+                for _, _, (x, y, w, h) in rects:
+                    self.assertTrue(0 <= x and x + w <= 640 and 60 <= y and y + h <= 420, (v, x, y, w, h))
+
+    def test_21_grid_tile_thirds(self):
+        """FnTiles' Wireless Flash tile (movie mode) = Grid: thirds over the picture, with or without a guide."""
+        c = Cam(cfg=[0, 0, 0, 1], in_scene=0)
+        c.call("hud_life", 1)
+        cb, _ = c.ge_slot()
+        mb = (cb & ~0xfff) + 0x100
+        rd = lambda a: struct.unpack("<I", c.uc.mem_read(a, 4))[0]
+        self.assertEqual(rd(mb + 24), (MOD_BASE + SYMS["symbols"]["hud_grid_get"]) | 1)
+        self.assertEqual(rd(mb + 28), (MOD_BASE + SYMS["symbols"]["hud_grid_set"]) | 1)
+        self.assertEqual(c.call("hud_grid_get"), 0, "Off at ON")
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertFalse([e for e in c.gfx_events if e[0] == "rect"])
+        r = c.redraws
+        self.assertEqual(c.call("hud_grid_set", 1), 1)
+        self.assertEqual(c.call("hud_grid_get"), 1)
+        self.assertEqual(c.redraws, r + 1, "Sony asked to redraw at once")
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"], thirds(0))
+        self.assertEqual(thirds(0)[0][2], (213, 60, 1, 360))
+        self.assertEqual(c.call("hud_tile_set", 12), 1)  # 1.85:1 + thirds
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"],
+                         thirds(0) + outline(COL_YELLOW, crop_rect(185, 100, 0)), "thirds first, guide on top")
+        self.assertEqual(c.call("hud_grid_set", 2), 0)
+        self.assertEqual(c.call("hud_grid_set", -1), 0)
+        self.assertEqual(c.call("hud_grid_get"), 1)
+        self.assertEqual(c.call("hud_grid_set", 0), 1)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"], outline(COL_YELLOW, crop_rect(185, 100, 0)))
+        c.call("hud_life", 0)
+        self.assertEqual((rd(mb + 24), rd(mb + 28)), (0, 0), "MODS OFF greys the Grid tile too")
+        self.assertEqual(c.call("hud_grid_set", 1), 0, "OFF: picks refused")
+        c.call("hud_life", 1)
+        self.assertEqual(c.call("hud_grid_get"), 0, "ON again starts Off")
+
+    def test_22_grid_desqueeze_window(self):
+        """Open Gate with LV Desqueeze: thirds over Sony's 3:2 window (640 x 428 from row 26)."""
+        c = Cam(cfg=[0, 0, 0, 2], in_scene=0)
+        c.set_dsq(DSQ_CTX_ON)
+        c.call("hud_life", 1)
+        c.now_ms += 100
+        c.call("hud_step", c.now_ms)
+        c.call("hud_grid_set", 1)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"], thirds(2))
+
+    def test_22b_top_layout_geometry(self):
+        """a19: Open Gate a9 LV Desqueeze Top (both sites patched): guides and thirds over the window at rows 0..427;
+        the top page is read only while the branch is patched, read-only, and unmapped again."""
+        self.assertEqual(crop_rect(16, 9, 3), (0, 33, 640, 361))
+        self.assertEqual(crop_rect(9, 16, 3), (200, 0, 240, 428))
+        c = Cam(cfg=[0, 0, 0, 0], in_scene=0)
+        c.set_og(OG_R726)
+        c.set_dsq(DSQ_CTX_STOCK)
+        c.set_top(TOP_CTX_ON)                         # top site alone (branch stock): not desqueezed
+        c.call("hud_life", 1)
+        self.assertTrue(any("hud_area 00000001" in x for x in c.log), c.log)
+        self.assertEqual(c.top_maps, [], "branch stock: the top page is never read")
+        c.set_dsq(DSQ_CTX_ON)
+        c.now_ms += 1100
+        c.call("hud_step", c.now_ms)
+        self.assertTrue(any("hud_area 00000003" in x for x in c.log), c.log)
+        self.assertTrue(c.top_maps and all(m == (0x80000, 1, 4096) for m in c.top_maps))
+        self.assertIn((TOP_VA, 4096), c.munmaps)
+        c.call("hud_grid_set", 1)
+        c.call("hud_tile_set", 4)                     # 16:9 + 9:16
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"],
+                         thirds(3) + outline(COL_CYAN, crop_rect(16, 9, 3)) + outline(COL_YELLOW, crop_rect(9, 16, 3)))
+        self.assertEqual(thirds(3)[0][2], (213, 0, 1, 428))
+        c.set_top(TOP_CTX_STOCK)                      # Open Gate switched to Centred: next check -> rows 26..453
+        c.now_ms += 1100
+        c.call("hud_step", c.now_ms)
+        self.assertTrue(any("hud_area 00000002" in x for x in c.log), c.log)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"][:4], thirds(2))
+
+    def test_23_grid_hidden_under_sony_menu(self):
+        """The thirds follow the guides' gate: nothing while Sony paints a menu, nothing outside movie mode, and the
+        HUD's own white lines never count as a Sony menu."""
+        c = Cam(cfg=[0, 0, 0, 1], in_scene=0)
+        c.call("hud_life", 1)
+        c.call("hud_grid_set", 1)
+        c.set_osd_opaque(True)
+        c.call("hud_step", 100)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual(c.gfx_events, [], "Sony menu up")
+        c.set_osd_opaque(False)
+        c.call("hud_step", 200)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual([e for e in c.gfx_events if e[0] == "rect"], thirds(0))
+        c.maps_plane = 0
+        c.call("hud_step", 800)
+        c.gfx_events.clear()
+        c.post_render()
+        self.assertEqual(c.gfx_events, [], "left movie mode")
+
+    def test_24_red_frame_leaves_the_screen_after_rec_stop(self):
+        """Issue #12: the old red pixels are wiped by one full repaint, asked for through Sony's own count."""
+        c = Cam(cfg=[2, 0, 1, 0], in_scene=0)
+        c.call("hud_life", 1)
+        self.assertEqual([c.render() for _ in range(20)][-1], [])
+        c.rec = 1
+        self.assertTrue([c.render() for _ in range(20)][-1], "recording: red frame")
+        self.assertEqual((c.full, c.paint_todo()), (0, 0), "nothing asked for while it stays")
+        c.rec = 0
+        left = [bool(c.render()) for _ in range(45)]        # 3 s
+        self.assertLessEqual(left.index(False), 5, "gone within the 4 Hz question and one more render")
+        self.assertFalse(any(left[left.index(False):]))
+        self.assertEqual((c.full, c.paint_todo(), c.redraws), (1, 0, 0), "one repaint, no request from inside a render")
+        self.assertTrue([e for e in c.buffer if e[1] == COL_YELLOW], "the guide is drawn again on the clean screen")
+
+    def test_25_red_frame_blinks(self):
+        c = Cam(cfg=[3, 1, 0, 0], in_scene=0)
+        c.call("hud_life", 1)
+        c.rec = 1
+        seen = {0: [], 1: []}
+        for _ in range(100):                                # 5 s, a render every 50 ms
+            red = bool(c.render(50))
+            if c.now_ms % 500 >= 100:                       # past the change of phase
+                seen[c.now_ms // 500 % 2].append(red)
+        self.assertTrue(all(seen[0]) and seen[0], "on phases")
+        self.assertFalse(any(seen[1]), "off phases: no red left on the screen")
+        self.assertEqual((c.full, c.paint_todo()), (5, 0), "one repaint per off phase")
+
+    def test_26_repaint_count_left_alone(self):
+        """Not the 4.04 bytes: the count is never written. Sony already repaints: its count is not raised or lowered."""
+        c = Cam(cfg=[2, 0, 0, 0], in_scene=0, paint_fp=False)
+        c.call("hud_life", 1)
+        self.assertTrue(any("hud_paint_fp" in x for x in c.log), c.log)
+        c.rec = 1
+        c.call("hud_step", 100)
+        c.rec = 0
+        c.call("hud_step", 400)
+        self.assertEqual(c.paint_todo(), 0)
+        c = Cam(cfg=[2, 0, 0, 0], in_scene=0)
+        c.call("hud_life", 1)
+        self.assertFalse(any("hud_paint_fp" in x for x in c.log), c.log)
+        c.rec = 1
+        c.call("hud_step", 100)
+        c.uc.mem_write(OBJ_PAINT_N, b"\x02")
+        c.rec = 0
+        c.call("hud_step", 400)
+        self.assertEqual(c.paint_todo(), 2)
+        c.call("hud_life", 0)
+        self.assertEqual(c.paint_todo(), 2)
+
+    def test_28_on_without_sonys_renderer_is_err(self):
+        """Nothing can be drawn: ERR on the MODS page, not ON. Press: OFF. Once Sony's renderer is there: ON."""
+        for what, kw in (("no GraphicsEngine yet", {}), ("not the 4.04 bytes", {"postrender_fp": False})):
+            with self.subTest(what):
+                c = Cam(in_scene=0, **kw)
+                core = c.loader()
+                c.gfxeng_null = not kw
+                shown = [core.state(), core.press()]
+                self.assertEqual(c.ge_slot()[0] if isinstance(c.ge_slot(), tuple) else c.ge_slot(), 0, "nothing registered")
+                self.assertIn("shown_err 0000000%d" % (not kw), c.log)
+                c.gfxeng_null = False
+                c.uc.mem_write(OBJ_POSTRENDER, POSTRENDER_FP)
+                shown += [core.press(), core.press()]
+                self.assertTrue(c.post_render())
+                shown.append(core.press())
+                self.assertEqual(shown, ["OFF", "ERR", "OFF", "ON", "OFF"])
+                self.assertEqual(sum(x.startswith("shown") for x in c.log), 1)
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

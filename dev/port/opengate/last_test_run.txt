@@ -1,0 +1,13 @@
+camera_tested_a10 = the file in their pack
+a10L d7a12ee024220b18
+four_mods_ours     exit 0  seeds 0+30: 0 bad {}; {'OG OFF': 363, '6K OFF': 450, 'P4 OFF': 451, 'F1 OFF': 479, 'P4 ON': 166, '6K ERR': 127, 'OG ON': 
+four_mods_theirs   exit 0  seeds 0+30: 0 bad {}; {'OG OFF': 363, '6K OFF': 450, 'P4 OFF': 451, 'F1 OFF': 479, 'P4 ON': 166, '6K ERR': 127, 'OG ON': 
+page_ours          exit 0  Ran 32 tests in 6.098s OK 
+page_theirs        exit 0  Ran 32 tests in 5.777s OK 
+rest_ours          exit 0  Ran 50 tests in 12.901s OK 
+rest_theirs        exit 0  Ran 50 tests in 12.629s OK 
+same_ours          exit 0  seeds 0+60: 0 bad; {'place': 600, 'tick': 775, 'press stores': 192, 'opt stores': 21, 'opt': 144, 'tick stores': 9, 'pre 
+same_theirs        exit 0  seeds 0+60: 0 bad; {'place': 600, 'tick': 775, 'press stores': 192, 'opt stores': 21, 'opt': 144, 'tick stores': 9, 'pre 
+theirs_1           exit 0  Ran 29 tests in 12.557s OK 
+theirs_2           exit 0  Ran 41 tests in 5.469s OK 
+ALL GOOD

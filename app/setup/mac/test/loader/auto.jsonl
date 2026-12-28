@@ -1,0 +1,1 @@
+{"type": "result", "state": "NOT INSTALLED", "why": "The camera's USB setting is Auto. It has to be Mass Storage. Nothing was sent.", "detail": "054C:0C01", "steps": ["Unplug the cable.", "On the camera: MENU \u2192 Setup \u2192 USB Connection \u2192 Mass Storage.", "Plug the cable in, wait 10 seconds and run the load again."], "notes": []}

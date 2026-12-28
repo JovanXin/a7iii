@@ -1,0 +1,5 @@
+  mixed folder: all 6 series found, with the gaps in them
+  write-protected folder: results in Pictures/stacked
+  disk without hard links (memory card, exFAT): saved, nothing replaced
+  full disk: every mode says so before it starts
+exit 0 after 33 s

@@ -1,0 +1,32 @@
+
+Motion picture from 24 photos, DSC01001 to DSC01024
+   Lining up: photo 1 of 23
+   Lining up: photo 23 of 23, about 5 s left
+   Looking for what moves: photo 1 of 24
+   Looking for what moves: photo 24 of 24, about 5 s left
+   Following it: photo 1 of 24
+   Following it: photo 24 of 24, about 5 s left
+   Putting it together: photo 1 of 7
+   Putting it together: photo 7 of 7
+   Saving ...
+   The main moving thing is shown in 7 places, from DSC01003, DSC01006, DSC01010, DSC01013, DSC01017, DSC01021, DSC01024. The rest of the picture is DSC01013.
+   Done in 45 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst24/stacked/DSC01001_motion.tif
+           and DSC01001_motion.jpg in the same folder.
+       46.23 real       100.50 user        24.81 sys
+          2167996416  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             9270605  page reclaims
+                  39  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 406  voluntary context switches
+              215181  involuntary context switches
+       1383437997838  instructions retired
+        411846916630  cycles elapsed
+          2422049456  peak memory footprint

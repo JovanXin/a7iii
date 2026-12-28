@@ -1,0 +1,3 @@
+  8 photos: simple method 38.1 dB (at edges in depth 36.0), this tool 38.4 dB (36.5)
+  20 photos: simple method 33.8 dB (at edges in depth 32.7), this tool 36.8 dB (34.8)
+  order of the focus found: 18 of 18 series

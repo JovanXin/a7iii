@@ -1,0 +1,21 @@
+--- ext/upstream_main/src/sixk_2430/sixk_2430.c	2026-12-23 01:27:50
++++ dev/port/modes/patch_6k_og/src/sixk_2430/sixk_2430.c	2026-12-24 23:33:16
+@@ -178,6 +178,18 @@
+             log_line("sixk_p422_on", ((uint32_t)sig[0] << 24) | ((uint32_t)sig[1] << 16) | ((uint32_t)sig[2] << 8) | sig[3]);
+             sys_close(fd);
+             return -8;
++        }
++    }
++
++    /* Local patch (GPL-3.0, like the file): no ON over Open Gate 3:2. 0x63e0d798 is the first word Open Gate
++     * writes in every mode; this mod never writes it. OFF stays allowed (no common byte). */
++    if (on) {
++        static const uint8_t OG_SIG_STOCK[4] = { 0x60, 0x0c, 0x62, 0x0d };
++        uint8_t sig[4];
++        if (pread_all(fd, 0x63e0d798u - PHYS_DELTA, sig, 4) < 0 || !mem_eq(sig, OG_SIG_STOCK, 4)) {
++            log_line("sixk_og_on", 0);
++            sys_close(fd);
++            return -9;
+         }
+     }
+ 

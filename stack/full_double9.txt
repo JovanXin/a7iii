@@ -1,0 +1,26 @@
+
+Multiple exposure from 9 photos, DSC00001 to DSC00009
+   Laying over each other: photo 1 of 9
+   Laying over each other: photo 9 of 9
+   Saving ...
+   Blend "lighten": every place shows the brightest of the photos.
+   Done in 4.9 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst/stacked/DSC00001_double.tif
+           and DSC00001_double.jpg in the same folder.
+        7.42 real         9.92 user         3.44 sys
+           973553664  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              781163  page reclaims
+                  31  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 195  voluntary context switches
+               35625  involuntary context switches
+        108572490127  instructions retired
+         33332832985  cycles elapsed
+           820790688  peak memory footprint

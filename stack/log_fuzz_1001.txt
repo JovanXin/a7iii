@@ -1,0 +1,29 @@
+250 runs of 50 series in 380 s, 0 program errors
+  8  motion: I find nothing that clearly moves through these photos. It must change its place against a
+  6  clean: These photos have clearly different exposures (3.0 stops apart). For a bracket use "hdr".
+  5  gnd: These photos all have the same exposure, so there is no bracket to merge. Try "clean" (les
+  5  nd: These photos have clearly different exposures (3.0 stops apart). For a bracket use "hdr".
+  5  hdrstack: I cannot tell the focus positions apart. Every position needs the same exposures in the sa
+  5  clean: These photos have clearly different exposures (4.0 stops apart). For a bracket use "hdr".
+  4  timelapse: "timelapse" needs at least 10 photos. You gave 3.
+  4  hdr: These photos all have the same exposure, so there is no bracket to merge. Try "clean" (les
+  4  timelapse: "timelapse" needs at least 10 photos. You gave 8.
+  4  highres: These photos have clearly different exposures (4.0 stops apart). For a bracket use "hdr".
+  3  hdrstack: "hdrstack" needs at least 4 photos. You gave 2.
+  3  hdrstack: "hdrstack" needs at least 4 photos. You gave 3.
+  2  highres: "highres" needs at least 4 photos. You gave 3.
+  2  double: A multiple exposure takes 2 to 9 photos. You gave 15.
+  2  motion: The moving thing stays in almost the same place in all photos, so there is nothing to show
+  2  double: A multiple exposure takes 2 to 9 photos. You gave 10.
+  2  nd: These photos have clearly different exposures (4.0 stops apart). For a bracket use "hdr".
+  2  timelapse: "timelapse" needs at least 10 photos. You gave 5.
+  1  highres: These photos have clearly different exposures (3.0 stops apart). For a bracket use "hdr".
+  1  best: "best" needs at least 3 photos. You gave 2.
+  1  gnd: I see no clear border between a bright and a dark side. Say where the line runs, for examp
+  1  nd: These photos have clearly different exposures (2.0 stops apart). For a bracket use "hdr".
+  1  highres: None of the photos could be lined up with DSC00006.ARW. Do they show the same scene?
+  1  highres: These photos have clearly different exposures (10.0 stops apart). For a bracket use "hdr".
+  1  double: A multiple exposure takes 2 to 9 photos. You gave 12.
+  1  clean: These photos have clearly different exposures (2.0 stops apart). For a bracket use "hdr".
+  1  clean: None of the photos could be lined up with DSC00003.dng. Do they show the same scene?
+  1  timelapse: "timelapse" needs at least 10 photos. You gave 4.

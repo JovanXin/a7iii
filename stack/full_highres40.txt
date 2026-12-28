@@ -1,0 +1,45 @@
+
+High resolution from 40 photos, DSC02001 to DSC02040
+   Looking for the sharpest photo: photo 1 of 12
+   Looking for the sharpest photo: photo 12 of 12
+   Lining up: photo 1 of 39
+   Lining up: photo 19 of 39, about 20 s left
+   Lining up: photo 37 of 39, about 5 s left
+   Lining up: photo 39 of 39, about 5 s left
+   Adding up: photo 1 of 39
+   Adding up: photo 11 of 39, about 45 s left
+   Adding up: photo 21 of 39, about 30 s left
+   Adding up: photo 31 of 39, about 15 s left
+   Adding up: photo 39 of 39, about 5 s left
+   Measuring how much real detail the series holds ...
+   Working out detail: part 1 of 16
+   Working out detail: part 3 of 16
+   Working out detail: part 5 of 16, about 2 min left
+   Working out detail: part 7 of 16, about 2 min left
+   Working out detail: part 10 of 16, about 60 s left
+   Working out detail: part 13 of 16, about 35 s left
+   Working out detail: part 15 of 16, about 15 s left
+   Working out detail: part 16 of 16, about 10 s left
+   Saving ...
+   Real detail is at least 1.9 times finer than in one photo (measured on your photos, a careful estimate).
+   The picture is 2 times larger each way.
+   Done in 4 min 16 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst40/stacked/DSC02001_highres.tif
+           and DSC02001_highres.jpg in the same folder.
+      258.61 real       759.19 user        69.71 sys
+          1964949504  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            15459176  page reclaims
+               61910  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                5852  voluntary context switches
+             1321083  involuntary context switches
+       8331549283439  instructions retired
+       2355605019056  cycles elapsed
+          1323255824  peak memory footprint

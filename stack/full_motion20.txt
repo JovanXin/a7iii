@@ -1,0 +1,32 @@
+
+Motion picture from 20 photos, DSC00001 to DSC00020
+   Lining up: photo 1 of 19
+   Lining up: photo 19 of 19, about 5 s left
+   Looking for what moves: photo 1 of 20
+   Looking for what moves: photo 20 of 20, about 5 s left
+   Following it: photo 1 of 20
+   Following it: photo 20 of 20, about 5 s left
+   Putting it together: photo 1 of 7
+   Putting it together: photo 7 of 7
+   Saving ...
+   The main moving thing is shown in 7 places, from DSC00002, DSC00005, DSC00008, DSC00011, DSC00014, DSC00017, DSC00020. The rest of the picture is DSC00011.
+   Done in 41 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst/stacked/DSC00001_motion.tif
+           and DSC00001_motion.jpg in the same folder.
+       41.93 real        87.91 user        21.78 sys
+          1917616128  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             7891593  page reclaims
+                  27  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 365  voluntary context switches
+              186050  involuntary context switches
+       1182560765628  instructions retired
+        361697221392  cycles elapsed
+          2150779352  peak memory footprint

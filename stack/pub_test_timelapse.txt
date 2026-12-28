@@ -1,0 +1,5 @@
+  raw, fixed exposure                flicker in the video 0.0006 stops, without the correction 0.0509
+  raw, automatic exposure at dusk    flicker in the video 0.0010 stops, without the correction 0.0717
+  jpeg, white balance wanders        flicker in the video 0.0019 stops, without the correction 0.0675
+  the file: prores,HQ,yuv422p10le,bt709,40
+exit 0 after 20 s

@@ -1,0 +1,29 @@
+
+Time-lapse from 20 photos, DSC00001 to DSC00020
+   Measuring the brightness: photo 1 of 20
+   Measuring the brightness: photo 20 of 20
+   Writing the video: photo 1 of 20
+   Writing the video: photo 20 of 20, about 5 s left
+   Saving ...
+   20 photos at 30 pictures per second: 0.67 s of video, 3840 x 2560.
+   Flicker: 0.001 stops before, 0.000 after.
+   ProRes 422 HQ: drag it into DaVinci Resolve or Final Cut.
+   Done in 16 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst/stacked/DSC00001_timelapse.mov
+       18.38 real        52.74 user         9.17 sys
+           767459328  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             2228017  page reclaims
+                 516  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+               36004  voluntary context switches
+              141765  involuntary context switches
+        293426817404  instructions retired
+         93788289542  cycles elapsed
+           625116384  peak memory footprint

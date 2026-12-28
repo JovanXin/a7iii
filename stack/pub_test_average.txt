@@ -1,0 +1,6 @@
+  clean, 8 photos:                   one photo 34.4, plain average 22.0, result 38.0 dB; 8.0 of 8 photos used per place
+  clean, exposure drifts by 2/3 stop: one photo 34.4, plain average 21.9, result 37.7 dB; 7.3 of 8 photos used per place
+  nd, tripod, 16 photos:             one photo 35.0, result 39.3 dB (without any noise: 39.5)
+  nd, hand-held, 16 photos:          one photo 37.5, plain average 22.1, result 38.8 dB
+  different scenes: "None of the photos could be lined up with w0.dng. Do they show the same scene?"
+exit 0 after 43 s

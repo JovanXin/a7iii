@@ -1,0 +1,160 @@
+    HDR from 3 photos, DSC00101 to DSC00103
+       Making the finished picture ...
+       Saving ...
+       The photos span 4.0 stops of exposure; what moves was taken from DSC00101.dng.
+       The _32bit file holds all the light for your own editing (Lightroom, Photoshop); it looks dark or pale until you edit it.
+       Done in 5.6 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00101_hdr.tif
+               and DSC00101_hdr.jpg, DSC00101_hdr_32bit.tif in the same folder.
+    Focus stack from 5 photos, DSC00104 to DSC00108
+       Saving ...
+       Sharp parts came from 5 of the 5 photos.
+       Done in 3.7 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00104_focus.tif
+               and DSC00104_focus.jpg in the same folder.
+    Long exposure from 8 photos, DSC00109 to DSC00116
+       Saving ...
+       8 photos of 1/4 s together: 2 s of light, like an ND filter of 3.0 stops (ND8).
+       Done in 1.8 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00109_nd.tif
+               and DSC00109_nd.jpg in the same folder.
+    Less noise from 8 photos, DSC00117 to DSC00124
+       Saving ...
+       Noise is about 2.8 times lower than in one photo; what moves was taken from DSC00121.dng.
+       Done in 3.3 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00117_clean.tif
+               and DSC00117_clean.jpg in the same folder.
+    High resolution from 8 photos, DSC00117 to DSC00124
+       Measuring how much real detail the series holds ...
+       Saving ...
+       Real detail is about 1.3 times finer than in one photo (measured on your photos); the picture is 1.5 times larger each way.
+       Done in 6.1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00117_highres.tif
+               and DSC00117_highres.jpg in the same folder.
+    Star trails from 10 photos, DSC00125 to DSC00134
+       Saving ...
+       95 stars followed; they move 1.4 pixels from photo to photo.
+       Gaps of about 2 s between the photos were closed along the path of the stars.
+       163 hot pixels removed.
+       Done in 5 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00125_trails.tif
+               and DSC00125_trails.jpg in the same folder.
+    Light painting from 10 photos, DSC00125 to DSC00134
+       Saving ...
+       The lights of all photos are in; everything else is the average of all, with less noise.
+       Done in 2.2 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00125_light.tif
+               and DSC00125_light.jpg in the same folder.
+    Graduated filter from 3 photos, DSC00101 to DSC00103
+       Making the finished picture ...
+       Saving ...
+       The line runs 40 percent from the top, tilted by 5 degrees (left end lower); above it the picture is 2 stops darker, with a soft edge.
+       Done in 1.4 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00101_gnd.tif
+               and DSC00101_gnd.jpg in the same folder.
+    Multiple exposure from 8 photos, DSC00117 to DSC00124
+       Saving ...
+       Blend "average": the light adds up, each photo exposed less so that the brightness stays the same.
+       Done in 1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00117_double.tif
+               and DSC00117_double.jpg in the same folder.
+    HDR focus stack from 12 photos, DSC00135 to DSC00146
+       Merging the exposures: position 1 of 4
+       Merging the exposures: position 4 of 4
+       Making the finished picture ...
+       Saving ...
+       4 focus positions with 3 exposures each, 4.0 stops of range; sharp parts came from 4 positions.
+       The _32bit file holds all the light for your own editing (Lightroom, Photoshop).
+       Done in 5.1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00135_hdrstack.tif
+               and DSC00135_hdrstack.jpg, DSC00135_hdrstack_32bit.tif in the same folder.
+    Time-lapse from 10 photos, DSC00125 to DSC00134
+       Saving ...
+       10 photos at 24 pictures per second: 0.42 s of video, 800 x 1200.
+       Flicker: 0.000 stops before, 0.000 after.
+       ProRes 422 HQ: drag it into DaVinci Resolve or Final Cut.
+       Done in 1.4 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00125_timelapse.mov
+    Motion picture from 8 photos, DSC00147 to DSC00154
+       Saving ...
+       The main moving thing is shown in 8 places, from DSC00147, DSC00148, DSC00149, DSC00150, DSC00151, DSC00152, DSC00153, DSC00154. The rest of the picture is DSC00151.
+       Done in 4 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00147_motion.tif
+               and DSC00147_motion.jpg in the same folder.
+    The sharpest from 8 photos, DSC00117 to DSC00124
+       Comparing ...
+       Saving ...
+       Copied: DSC00118 (sharpest), DSC00120 (sharpest), DSC00123 (sharpest).
+       px: how many pixels of blur more than the sharpest photo.
+       Next: DSC00121 (sharpest), DSC00124 (sharpest), DSC00117 (+0.1 px), DSC00122 (+0.1 px), DSC00119 (+0.1 px).
+       They come from different moments of the series. Your photos stay where they are.
+       Done in 3.2 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/raw/stacked/DSC00117_best
+  21 ordinary mistakes: one plain sentence each
+    HDR from 3 photos, DSC00101 to DSC00103
+       Making the finished picture ...
+       Saving ...
+       The photos span 4.1 stops of exposure; what moves was taken from DSC00101.JPG.
+       The _32bit file holds all the light for your own editing (Lightroom, Photoshop); it looks dark or pale until you edit it.
+       Done in 1.9 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00101_hdr.tif
+               and DSC00101_hdr.jpg, DSC00101_hdr_32bit.tif in the same folder.
+    Focus stack from 5 photos, DSC00104 to DSC00108
+       Saving ...
+       Sharp parts came from 5 of the 5 photos.
+       Done in 2.5 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00104_focus.tif
+               and DSC00104_focus.jpg in the same folder.
+    Long exposure from 8 photos, DSC00109 to DSC00116
+       Saving ...
+       8 photos of 1/4 s together: 2 s of light, like an ND filter of 3.0 stops (ND8).
+       Done in 1.5 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00109_nd.tif
+               and DSC00109_nd.jpg in the same folder.
+    Less noise from 8 photos, DSC00117 to DSC00124
+       Saving ...
+       Noise is about 2.8 times lower than in one photo; what moves was taken from DSC00121.JPG.
+       Done in 3.1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00117_clean.tif
+               and DSC00117_clean.jpg in the same folder.
+    High resolution from 8 photos, DSC00117 to DSC00124
+       Measuring how much real detail the series holds ...
+       Saving ...
+       Real detail is about 1.4 times finer than in one photo (measured on your photos); the picture is 2 times larger each way.
+       Done in 6 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00117_highres.tif
+               and DSC00117_highres.jpg in the same folder.
+    Star trails from 10 photos, DSC00125 to DSC00134
+       Saving ...
+       208 stars followed; they move 1.4 pixels from photo to photo.
+       Gaps of about 2 s between the photos were closed along the path of the stars.
+       Done in 1.2 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00125_trails.tif
+               and DSC00125_trails.jpg in the same folder.
+    Light painting from 10 photos, DSC00125 to DSC00134
+       Saving ...
+       About 79 percent of the picture was lit in some photos only and comes from those; the rest is the average of all, with less noise.
+       Done in 1.2 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00125_light.tif
+               and DSC00125_light.jpg in the same folder.
+    Graduated filter from 3 photos, DSC00101 to DSC00103
+       Making the finished picture ...
+       Saving ...
+       The line runs 40 percent from the top, tilted by 5 degrees (left end lower); above it the picture is 2 stops darker, with a soft edge.
+       Done in 1.5 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00101_gnd.tif
+               and DSC00101_gnd.jpg in the same folder.
+    Multiple exposure from 8 photos, DSC00117 to DSC00124
+       Saving ...
+       Blend "average": the light adds up, each photo exposed less so that the brightness stays the same.
+       Done in 1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00117_double.tif
+               and DSC00117_double.jpg in the same folder.
+    HDR focus stack from 12 photos, DSC00135 to DSC00146
+       Merging the exposures: position 1 of 4
+       Merging the exposures: position 4 of 4
+       Making the finished picture ...
+       Saving ...
+       4 focus positions with 3 exposures each, 4.0 stops of range; sharp parts came from 4 positions.
+       The _32bit file holds all the light for your own editing (Lightroom, Photoshop).
+       Done in 5.5 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00135_hdrstack.tif
+               and DSC00135_hdrstack.jpg, DSC00135_hdrstack_32bit.tif in the same folder.
+    Time-lapse from 10 photos, DSC00125 to DSC00134
+       Saving ...
+       10 photos at 24 pictures per second: 0.42 s of video, 1200 x 800.
+       Flicker: 0.000 stops before, 0.000 after.
+       ProRes 422 HQ: drag it into DaVinci Resolve or Final Cut.
+       Done in 1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00125_timelapse.mov
+    Motion picture from 8 photos, DSC00147 to DSC00154
+       Saving ...
+       The main moving thing is shown in 8 places, from DSC00147, DSC00148, DSC00149, DSC00150, DSC00151, DSC00152, DSC00153, DSC00154. The rest of the picture is DSC00151.
+       Done in 2.1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00147_motion.tif
+               and DSC00147_motion.jpg in the same folder.
+    The sharpest from 8 photos, DSC00117 to DSC00124
+       Comparing ...
+       Saving ...
+       Copied: DSC00122 (sharpest), DSC00117 (sharpest), DSC00124 (+0.1 px).
+       px: how many pixels of blur more than the sharpest photo.
+       Next: DSC00120 (sharpest), DSC00118 (sharpest), DSC00121 (sharpest), DSC00119 (+0.1 px), DSC00123 (+0.1 px).
+       They come from different moments of the series. Your photos stay where they are.
+       Done in 2.7 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-4zdlccnn/jpg/stacked/DSC00117_best
+  auto made: DSC00101_hdr.jpg, DSC00101_hdr.tif, DSC00101_hdr_32bit.tif, DSC00104_focus.jpg, DSC00104_focus.tif, DSC00125_trails.jpg, DSC00125_trails.tif, DSC00135_hdrstack.jpg, DSC00135_hdrstack.tif, DSC00135_hdrstack_32bit.tif
+exit 0 after 164 s

@@ -1,0 +1,1 @@
+const w=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<100&&!window.A7;i++)await w(50);Object.defineProperty(navigator,'wakeLock',{value:undefined,configurable:true});dispatchEvent(new PointerEvent('pointerup'));await w(4000);const v=document.querySelector('body>video');return 'the page itself: playing '+!v.paused+', pictures '+A7.count

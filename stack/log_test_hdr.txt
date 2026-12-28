@@ -1,0 +1,5 @@
+  hdr +0/-2/+2      one photo 0.670 stops error, merged 0.138; where things moved 0.039
+  hdr +0/-2/+2/-4/+4 one photo 0.670 stops error, merged 0.136; where things moved 0.035
+  hdr from JPEG: 0.8 % of the picture was white in the middle photo, 0.1 % after
+  hdrstack 7 positions, 0 photos lost: focus stack of the normal photos 0.269 stops error, all together 0.060; order [1, 2, 3, 0, 4, 5, 6]
+  hdrstack 7 positions, 2 photos lost: focus stack of the normal photos 0.269 stops error, all together 0.065; order [1, 2, 3, 0, 4, 5, 6]

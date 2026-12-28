@@ -1,0 +1,141 @@
+monitor.html       151073 bytes
+monitor.min.html   135632 bytes, 52993 after gzip (51.8 KB; goal 45, limit 60)
+over the goal
+ok    asks for the PIN
+ok    wrong PIN is named: That is not the PIN. Next try in 1 s.
+ok    picture after the right PIN  [1.2 s]
+ok    GPU is used
+ok    S-Log3: 0, 18, 90 % light are 10 bit codes 95, 420, 598: [95,420,597.9,609.7]
+ok    S-Log3: as IRE 3.5, 41, 61
+ok    S-Log2: as IRE 3, 32, 59: [3,32.3,59.1,61]
+ok    HLG: 18 % light at 38, white at 75: [0,37.8,72.9,75]
+ok    and back again
+ok    grey values arrive unchanged
+ok    only the recorded part is shown
+ok    waveform: every bar at its level: [0,17,34,51,68,85,102,119,136,153,170,187,204,221,238,255]
+ok    waveform: 0, 20, 40, 60, 80, 100 % lie on their lines
+ok    histogram: 16 equal needles at the right places
+ok    false colour S-Log3: grey 41, skin 49, white 61, clipped from 94
+ok    false colour follows the camera to S-Log2: grey 32, white 59
+ok    false colour without log: grey 42, skin 60, clipped 100
+ok    zebra from 70 %: only the bright bars, 40 % covered: [0,0,0,0,0,0,0.41,0.4,0,0,0,0,0,0.41,0.41,0]
+ok    zebra band 41 +-5 %
+ok    vectorscope: 75 % colours in their boxes, grey in the centre
+ok    .cube that changes nothing
+ok    .cube that swaps the channels, Windows line ends
+ok    .cube with a domain from 0 to 2
+ok    1D .cube that inverts
+ok    strength 50 % is half way
+ok    .cube with 65 steps
+ok    broken .cube is refused with a reason: broken.cube: some lines are missing or too many
+ok    five LUTs are kept in the browser
+ok    S-Log3 LUT: grey stays at 41 %, white paper 76 %, black 0: {"6":0,"104":105,"156":194,"245":254}
+ok    LUT without the GPU gives the same colours
+ok    before/after: left as it was, right with LUT
+ok    scopes measure before the LUT, or after it
+ok    false colour after the LUT uses the normal scale: clipped99 up,nearly clipped92 to 99,skin, light side55 to 65,middle grey38 to 45,deep shadow3 to 10,black0 to 3
+ok    before/after line follows the finger: 0.2
+ok    a scope can be pulled into another corner: [[76,245.5625],[314,123.796875]]
+ok    de-squeeze 1 has the right shape: 1.778
+ok    de-squeeze 1.33 has the right shape: 2.364
+ok    de-squeeze 2 has the right shape: 3.556
+ok    as it is
+ok    mirror: GRYB
+ok    upside down: YBGR
+ok    touch focus sends the place in the JPEG, also mirrored: ["c=touch&x=0.2500&y=0.2941","c=touch&x=0.7500&y=0.2941"]  [1.1 s]
+ok    double tap: one dot of the JPEG on one point: 2.6x1:1, picture 1024 dots wide
+ok    the tapped place is in the centre: [195,184.6875]
+ok    one finger moves the loupe: 50
+ok    double tap goes back
+ok    two fingers: three times as wide, three times as large: 3
+ok    nothing was sent to the camera meanwhile
+ok    spot meter: 41 % +0.0, 61 % +2.3 stops, clipped: ["41 %+0.0 stops","61 %+2.3 stops","96 %clipped"]  [1.9 s]
+ok    peaking marks the 8 sharp edges, not the soft slopes: [16,0]
+ok    edges on a grey picture
+ok    value wheel opens on the present value
+ok    chosen value is shown as waiting: ISO ...1600
+ok    until the camera confirms it
+ok    turning the wheel sends only the value where it stops
+ok    a turn at the camera itself moves the wheel
+ok    shutter also as an angle at 25p: Shutter 180°1/50
+ok    a value that only knows steps waits too
+ok    and is confirmed
+ok    locked value: a mark, a reason, no wheel: EV is locked: the camera does not allow changes in this mode
+ok    commands arrive as LINK.md says: ["c=set&n=iso&v=1600","c=set&n=iso&v=2500","c=set&n=shutter&v=30%22","c=set&n=wb&v=Underwater%20Auto","c=step&n=aperture&by=1","c=focus&by=-3","c=focus&by=2","c=af&on=1","c=af&on=0","c=photo"]
+ok    a refusal is shown and taken back
+ok    record: "starting" until the camera says so
+ok    then a red frame and the time: 0:00
+ok    time runs: 0:01  [1.4 s]
+ok    "stopping"
+ok    stopped
+ok    what the camera no longer offers disappears
+ok    without touch focus a tap clears the picture
+ok    and the next one brings everything back
+ok    a value the camera ignores goes back after 5 s: ISO stayed at 1000  [2.5 s]
+ok    focus frames: green in focus, yellow searching, white only found: [[91,227,125],[255,210,63],[229,229,229]]
+ok    they turn with a mirrored picture
+ok    the face of the camera counts, not the one the app finds
+ok    without one the app shows its own
+ok    can be switched off
+ok    and has its switch under Focus
+ok    none sent: none shown
+ok    keys switch the tools: 1,1,1,1,1 vec,hist
+ok    key 4 takes the first imported LUT
+ok    still as shown: 1024 x 576
+ok    still from the camera: the untouched JPEG: 18195 bytes
+ok    preview copy is a film: a7-preview-copy_*.mp4 720  [1.6 s]
+ok    menu open: says so and dims the old picture: The camera shows its menuClose the menu on the camera and the picture comes back.  [1.3 s]
+ok    words from the other end come first
+ok    picture comes back
+ok    slow connection: both requests share the work, nothing piles up: {"per_second":6.3,"delay_ms":240}  [4.4 s]
+ok    half pictures do no harm  [1.1 s]
+ok    camera gone: says so: No connection to the cameraIs the camera on, and is this device in the same Wi-Fi as the camera? With the Mac app: is it open? This page keeps trying by itself.  [1.4 s]
+ok    back again: asks for the PIN, because the camera was restarted
+ok    and shows the picture
+ok    picture numbers start again at 1: goes on by itself
+ok    a pinned measurement stays
+ok    never more than 4 requests at a time: 3
+ok    picture is back after the GPU lost its memory
+ok    all tools and two scopes, processor 4 times slower: pictures per second: 30  [2.5 s]
+ok    memory after 1800 more pictures: {"heap_MB":[7.46,7.46],"elements":167,"open_pictures":2,"seconds":2}  [4.1 s]
+ok    settings and imported LUTs are still there after a reload: same, turn, half, invert, large
+ok    picture without WebGL: [51,102,204]
+ok    picture without createImageBitmap: [51,102,204]
+ok    camera without a computer: PIN
+ok    its own explanation is shown when there is no picture: The camera sends no pictureThe camera does not answer yet. On the camera: MENU, Network, Ctrl w/ Smartphone: On. This device has to be in the Wi-Fi named DIRECT-xxxx:ILCE-7M3.
+ok    switched on at the camera: picture comes  [1.2 s]
+ok    no delay is claimed that nobody measured: 30/s
+ok    ISO over this link
+ok    record over this link
+ok    and stop: ["startLiveview[]","setIsoSpeedRate[\"1600\"]","startMovieRec[]","stopMovieRec[]"]
+ok    the camera tells where its autofocus is: green frame: [91,227,125]
+ok    and lets go again
+ok    camera restarted: PIN again, and it works
+ok    picture again
+ok    screen stays on without Wake Lock: film plays, with a silent sound track  [1.2 s]
+ok    demo camera runs without a server
+ok    390x844: nothing cut off or too small: picture takes 26 % of the screen
+ok      tools panel too: []
+ok      information line fits: [390,390,"Demo | XAVC S 4K 24p 100M | S-Log3 | 23/s | 14 ms | 34 min | 85 %"]
+ok    844x390: nothing cut off or too small: picture takes 52 % of the screen
+ok      tools panel too: []
+ok      information line fits: [330,330,"Demo | XAVC S 4K 24p 100M | S-Log3 | 23/s | 34 min | 85 %"]
+ok    667x331: nothing cut off or too small: picture takes 55 % of the screen
+ok      tools panel too: []
+ok      information line fits: [276,276,"Demo | XAVC S 4K 24p 100M | 34 min | 85 %"]
+ok    320x548: nothing cut off or too small: picture takes 33 % of the screen
+ok      tools panel too: []
+ok      information line fits: [320,320,"Demo | XAVC S 4K 24p 100M | S-Log3 | 34 min | 85 %"]
+ok    820x1180: nothing cut off or too small: picture takes 39 % of the screen
+ok      tools panel too: []
+ok      information line fits: [820,820,"Demo | XAVC S 4K 24p 100M | S-Log3 | 25/s | 15 ms | 34 min | 85 %"]
+ok    1180x820: nothing cut off or too small: picture takes 57 % of the screen
+ok      tools panel too: []
+ok      information line fits: [612,612,"Demo | Movie M | XAVC S 4K 24p 100M | S-Log3 | 25 pictures/s | 21 ms delay | 34 min | 85 %"]
+ok    1440x900: nothing cut off or too small: picture takes 57 % of the screen
+ok      tools panel too: []
+ok      information line fits: [872,872,"Demo | Movie M | XAVC S 4K 24p 100M | S-Log3 | FE 35mm F1.8 | 25 pictures/s | 23 ms delay | 34 min | 85 %"]
+ok    no errors in the page: []
+
+135 checks passed, 0 failed
+46 s

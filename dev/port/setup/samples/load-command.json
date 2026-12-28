@@ -1,0 +1,5 @@
+{
+ "ok": true,
+ "out": "/tmp/a7mods/load.jsonl",
+ "script": "#!/bin/sh\n# Made by the app A7 Mods for one run in Terminal. Whoever removes this file first decides: this script, or the app when it no longer waits.\n/bin/rm \"$0\" 2> /dev/null || exit\nout=/tmp/a7mods/load.jsonl stopped= code=2\numask 022\necho $$ > \"$out.pid\"\ntrap 'stopped=yes' HUP INT TERM\nprintf '\\033]0;A7 Mods\\007\\033[H\\033[2J\\033[3J'\nprintf '%s\\n' 'A7 Mods loads \"The author'\"'\"'s 12\" into the camera.' 'The USB connection needs your Mac password. Nothing shows while you type it.' ''\nif cd /Users/jovanxin/a7iii-mods; then\n  echo YES | /usr/bin/sudo -p 'Your Mac password: ' /bin/sh -c 'trap \"\" HUP; echo; echo \"Go back to A7 Mods: it shows each step. Leave this window open until the end.\"; exec .venv/bin/python -B tools/loader/a7m3_loader.py load experimental/final_update_v2 --json > \"$1\" 2>&1' A7Mods \"$out\"\n  code=$?\nfi\n[ -s \"$out\" ] || [ -z \"$stopped\" ] || code=130\necho \"$code\" > \"$out.exit\"\necho\nif [ -s \"$out\" ]; then echo 'Finished. A7 Mods says how it went.'; else echo 'Nothing was sent to the camera.'; fi\necho 'You can close this window.'\n"
+}

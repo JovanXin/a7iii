@@ -1,0 +1,11 @@
+import {spawn} from 'node:child_process';import {mkdtempSync,rmSync} from 'node:fs';
+const flags=process.argv.slice(2),prof=mkdtempSync('/private/tmp/claude-501/s/658422414494/scratchpad/page/prof');
+const ch=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--no-first-run','--hide-scrollbars','--remote-debugging-port=0','--user-data-dir='+prof,...flags,'about:blank'],{stdio:['ignore','ignore','pipe']});
+const at=await new Promise(r=>{let b='';ch.stderr.on('data',d=>{b+=d;const m=b.match(/ws:\/\/[^\s]+/);if(m)r(m[0])})});
+const s=new WebSocket(at);await new Promise(r=>s.onopen=r);let n=0;const p=new Map;s.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){p.get(m.id)?.(m.result??m);p.delete(m.id)}};
+const send=(method,params={},sessionId)=>new Promise(r=>{const id=++n;p.set(id,r);s.send(JSON.stringify({id,method,params,sessionId}))});
+const {targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId:S}=await send('Target.attachToTarget',{targetId,flatten:true});
+const js=async t=>(await send('Runtime.evaluate',{expression:t,awaitPromise:true,returnByValue:true},S)).result?.value;
+console.log(flags.join(' ')||'(none)',await js(`(()=>{const c=document.createElement('canvas'),g=c.getContext('webgl2');if(!g)return 'no webgl2, webgl '+!!document.createElement('canvas').getContext('webgl');const e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e.UNMASKED_RENDERER_WEBGL)+' max '+g.getParameter(g.MAX_TEXTURE_SIZE)})()`));
+console.log('version',(await send('Browser.getVersion')).product,'safe area override',JSON.stringify(await send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:34}},S)));
+await send('Browser.close');setTimeout(()=>{ch.kill();rmSync(prof,{recursive:true,force:true});process.exit()},500);

@@ -1,0 +1,3 @@
+place 2, port 5562, waited 0 s
+pid 35789
+ready: afboxes, port 5562, no pack

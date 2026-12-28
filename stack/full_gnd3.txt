@@ -1,0 +1,30 @@
+
+Graduated filter from 3 photos, DSC00001 to DSC00003
+   Reading: photo 1 of 3
+   Reading: photo 3 of 3
+   Merging: photo 1 of 3
+   Merging: photo 3 of 3
+   Making the finished picture ...
+   Saving ...
+   The line runs 61 percent from the left; to the right of it the picture is 2.5 stops darker, with a medium edge.
+   I found this line by the brightness. To set it yourself: --dark right --line 61 --angle 0
+   Done in 5.9 s: /Users/jovanxin/a7iii-lab/stack/syn/full/bracket/stacked/DSC00001_gnd.tif
+           and DSC00001_gnd.jpg in the same folder.
+        6.98 real        12.03 user         3.40 sys
+          1793867776  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             1276739  page reclaims
+                   9  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 136  voluntary context switches
+               22583  involuntary context switches
+        173130534509  instructions retired
+         52022429469  cycles elapsed
+          1654573096  peak memory footprint

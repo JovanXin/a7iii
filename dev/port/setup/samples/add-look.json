@@ -1,0 +1,24 @@
+{
+ "ok": true,
+ "look": {
+  "slot": 29,
+  "name": "Warm Evening",
+  "own": true,
+  "kind": "rec709",
+  "preview": "/Users/jovanxin/a7iii-mods/my/looks/29.png",
+  "cube": "/Users/jovanxin/a7iii-mods/my/looks/29 Evening.cube"
+ },
+ "kind": "rec709",
+ "fit": "close, with small differences in some colours: average colour error 0.4 in photos and 1.0 in movies (1 is the smallest difference you can see side by side)",
+ "preview": "/Users/jovanxin/a7iii-mods/my/looks/29.png",
+ "said": [
+  "Evening.cube: 33 x 33 x 33 colours",
+  "Made for finished pictures (Rec.709): it makes the contrast 1.0 times and colours 1.0 times as strong, as looks for finished pictures do. If that is wrong, choose S-Log3.",
+  "Warm Evening: place 29 of 56, instead of GR_SoftMono",
+  "Photos: average colour error 0.4, 95 of 100 colours below 1.1, worst 3",
+  "Movies: average colour error 1.0, 95 of 100 colours below 2.2, worst 3",
+  "That is close: small differences in some colours.",
+  "Weakest: strong greens (1.8), strong cyans (1.6)",
+  "Looks for finished pictures need Picture Profile Off."
+ ]
+}

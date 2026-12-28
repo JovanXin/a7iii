@@ -1,0 +1,16 @@
+fixes-test-6: the author's 2026-12-22 pack with our own mods (Sixk2430.mod, OpenGate7M3.mod, FilmSims3D.mod, ArriCurves.mod, RecipeLab.mod, CinemaHUD.mod, Pro422Advanced.mod, Face120p.mod, FnTiles.mod).
+Our mods have run in the camera emulator only, not on a real camera. Everything else is the v2 pack's own bytes.
+MLV2.TAR  399360 B  816357249e8606cabb4c0b8f94d0fb1aeac6e3c5b32c3433f3e9c6175f418641
+libJit.so 17116 B  c91e8855e5ebd6a763fa547bebede7ef2e7fce49c5f6dd766cda7264bb9bb9c3
+  Pro422Advanced.mod   Pro 422 Advanced      7260 B  5c39307278b03036  hooks []
+  CinemaHUD.mod        Cinema HUD            9000 B  8b364bcf05d7a280  hooks []
+  Face120p.mod         Face Track 120p       4184 B  b45bc174453a5f69  hooks []
+  FilmSims3D.mod       Film Sims 3D        160588 B  21d5172207c9d2f7  hooks ['0x6b23f9c']
+  RecipeLab.mod        Recipe Lab           11696 B  7de4d3ad5a1f542e  hooks ['0x6b23f88']
+  ArriCurves.mod       Arri Curves           2648 B  534dd03b41c15fd6  hooks []
+  MenuTouchFull.mod    Full Touch Menu       5104 B  24ec76dc39f1908a  hooks ['0x68a6dd8', '0x68a6ee4']
+  Sixk2430.mod         6K 24p/30p            3596 B  11bb65b508cf729f  hooks []
+  ModsTabLook.mod      Mods Tab Look         1996 B  d3c6cf786da79235  hooks ['0x6ad59fe']
+  OpenGate7M3.mod      Open Gate 3:2        57004 B  b6791b2878d40095  hooks ['0x6562da4', '0x7e06914']
+  FalseColor.mod       False Color          13452 B  00bf3ad32ca0aa9f  hooks []
+  FnTiles.mod          Fn Tiles             24672 B  b8431e49302ba480  hooks ['0x63cdcc4', '0x6ad5a7c']

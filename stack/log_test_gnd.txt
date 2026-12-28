@@ -1,0 +1,5 @@
+  60 of 60 horizons found, typically 0.4 % of the picture height off
+  photos at +0/-2/+2, medium edge: 35.7 dB, darkening one photo 23.5; typically 0.000 stops off the filter's own curve
+  photos at +0/-3, hard edge, upright: 36.8 dB, darkening one photo 23.6; typically 0.001 stops off the filter's own curve
+  photos at +0/+0/+0/+0/-2, soft edge, upright: 36.1 dB, darkening one photo 24.5; typically 0.000 stops off the filter's own curve
+exit 0

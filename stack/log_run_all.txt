@@ -1,0 +1,146 @@
+cli jpg    ok      71 s
+    Done in 1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-j177tne8/jpg/stacked/DSC00117_double.tif
+    and DSC00117_double.jpg in the same folder.
+    HDR focus stack from 12 photos, DSC00135 to DSC00146
+    Merging the exposures: position 1 of 4
+    Merging the exposures: position 4 of 4, about 5 s left
+    Making the finished picture ...
+    Saving ...
+    4 focus positions with 3 exposures each, 4.0 stops of range; sharp parts came from 4 positions.
+    The _32bit file holds all the light for your own editing (Lightroom, Photoshop).
+    Done in 7.3 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-j177tne8/jpg/stacked/DSC00135_hdrstack.tif
+    and DSC00135_hdrstack.jpg, DSC00135_hdrstack_32bit.tif in the same folder.
+    Time-lapse from 10 photos, DSC00125 to DSC00134
+    Saving ...
+    10 photos at 24 pictures per second: 0.42 s of video, 1200 x 800.
+    Flicker: 0.000 stops before, 0.000 after.
+    ProRes 422 HQ: drag it into DaVinci Resolve or Final Cut.
+    Done in 1.2 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-j177tne8/jpg/stacked/DSC00125_timelapse.mov
+    Motion picture from 8 photos, DSC00147 to DSC00154
+    Saving ...
+    The main moving thing is shown in 8 places, from DSC00147, DSC00148, DSC00149, DSC00150, DSC00151, DSC00152, DSC00153, DSC00154. The rest of the picture is DSC00151.
+    Done in 3.6 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-j177tne8/jpg/stacked/DSC00147_motion.tif
+    and DSC00147_motion.jpg in the same folder.
+    The sharpest from 8 photos, DSC00117 to DSC00124
+    Comparing ...
+    Saving ...
+    Copied: DSC00122 (sharpest), DSC00117 (sharpest), DSC00124 (+0.1 px).
+    px: how many pixels of blur more than the sharpest photo.
+    Next: DSC00120 (sharpest), DSC00118 (sharpest), DSC00121 (sharpest), DSC00119 (+0.1 px), DSC00123 (+0.1 px).
+    They come from different moments of the series. Your photos stay where they are.
+    Done in 6.1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-j177tne8/jpg/stacked/DSC00117_best
+folder     ok      28 s
+    mixed folder: all 6 series found, with the gaps in them
+    write-protected folder: results in Pictures/stacked
+    disk without hard links (memory card, exFAT): saved, nothing replaced
+    full disk: every mode says so before it starts
+cli raw    ok     106 s
+    HDR focus stack from 12 photos, DSC00135 to DSC00146
+    Merging the exposures: position 1 of 4
+    Merging the exposures: position 4 of 4, about 5 s left
+    Making the finished picture ...
+    Saving ...
+    4 focus positions with 3 exposures each, 4.0 stops of range; sharp parts came from 4 positions.
+    The _32bit file holds all the light for your own editing (Lightroom, Photoshop).
+    Done in 7.3 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-2otx8i4i/raw/stacked/DSC00135_hdrstack.tif
+    and DSC00135_hdrstack.jpg, DSC00135_hdrstack_32bit.tif in the same folder.
+    Time-lapse from 10 photos, DSC00125 to DSC00134
+    Saving ...
+    10 photos at 24 pictures per second: 0.42 s of video, 800 x 1200.
+    Flicker: 0.000 stops before, 0.000 after.
+    ProRes 422 HQ: drag it into DaVinci Resolve or Final Cut.
+    Done in 1 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-2otx8i4i/raw/stacked/DSC00125_timelapse.mov
+    Motion picture from 8 photos, DSC00147 to DSC00154
+    Saving ...
+    The main moving thing is shown in 8 places, from DSC00147, DSC00148, DSC00149, DSC00150, DSC00151, DSC00152, DSC00153, DSC00154. The rest of the picture is DSC00151.
+    Done in 3.3 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-2otx8i4i/raw/stacked/DSC00147_motion.tif
+    and DSC00147_motion.jpg in the same folder.
+    The sharpest from 8 photos, DSC00117 to DSC00124
+    Comparing ...
+    Saving ...
+    Copied: DSC00118 (sharpest), DSC00120 (sharpest), DSC00123 (sharpest).
+    px: how many pixels of blur more than the sharpest photo.
+    Next: DSC00121 (sharpest), DSC00124 (sharpest), DSC00117 (+0.1 px), DSC00122 (+0.1 px), DSC00119 (+0.1 px).
+    They come from different moments of the series. Your photos stay where they are.
+    Done in 5 s: /var/folders/pz/7zcczxps3jq8y50n8tf1gb280000gn/T/stack-test-2otx8i4i/raw/stacked/DSC00117_best
+    21 ordinary mistakes: one plain sentence each
+    auto made: DSC00101_hdr.jpg, DSC00101_hdr.tif, DSC00101_hdr_32bit.tif, DSC00104_focus.jpg, DSC00104_focus.tif, DSC00125_trails.jpg, DSC00125_trails.tif, DSC00135_hdrstack.jpg, DSC00135_hdrstack.tif, DSC00135_hdrstack_32bit.tif
+arw        ok      15 s
+    uncompressed  clean: one photo 34.7, 8 photos 38.7 dB; hdr: one photo 0.743, 3 photos 0.096 stops error
+    compressed    clean: one photo 34.6, 8 photos 38.5 dB; hdr: one photo 0.743, 3 photos 0.096 stops error
+average    ok      40 s
+    clean, 8 photos:                   one photo 34.4, plain average 22.0, result 38.0 dB; 8.0 of 8 photos used per place
+    clean, exposure drifts by 2/3 stop: one photo 34.4, plain average 21.9, result 37.7 dB; 7.3 of 8 photos used per place
+    nd, tripod, 16 photos:             one photo 35.0, result 39.3 dB (without any noise: 39.5)
+    nd, hand-held, 16 photos:          one photo 37.5, plain average 22.1, result 38.8 dB
+    different scenes: "None of the photos could be lined up with w0.dng. Do they show the same scene?"
+auto       ok      36 s
+    few          DSC09985 (1 photo)
+    few          DSC09986 (1 photo)
+    few          DSC09987 (1 photo)
+    bracket sure  DSC09988 to DSC09992 (5 photos): bracket, 0 / -2 / +2 / -4 / +4 stops
+    bracket sure  DSC09993 to DSC09995 (3 photos): bracket, 0 / -1 / +1 stops
+    bracket sure  DSC09996 to DSC09998 (3 photos): bracket, 0 / -1 / +1 stops
+    bracket sure  DSC09999 to DSC00002 (3 photos): bracket, 0 / -1 / +1 stops
+    same         DSC00003 to DSC00010 (8 photos): burst, same exposure (1/60 s), hand-held
+    focus  sure  DSC00011 to DSC00022 (12 photos): focus series, the sharp zone moves through the picture
+    both   sure  DSC00023 to DSC00037 (14 photos): HDR focus stack: 5 focus positions with 3 exposures each (0 / -2 / +2 stops), 1 photo missing
+    bracket sure  DSC00038 to DSC00040 (3 photos): bracket, 0 / -2 / +2 stops
+    bracket sure  DSC00041 to DSC00043 (2 photos): bracket, 0 / +2 stops, 1 photo missing
+    bracket sure  DSC00044 to DSC00046 (3 photos): bracket, 0 / -2 / +2 stops
+    night  sure  DSC00047 to DSC00058 (12 photos): night series, 30 s each
+    same         DSC00059 to DSC00066 (8 photos): same exposure (1/4 s), the camera stood still
+    few          DSC00067 to DSC00068 (2 photos)
+    all 12 series recognised
+hdr        ok      48 s
+    a bright window darkens the wall beside it by 0.15 stops (0.03 farther away), with a hard edge 0.21 (0.06)
+    blown sky at the edge that no darker photo shows: 0.97 stops too dark in the one photo, 0.06 off in the result
+    hdr +0/-2/+2      one photo 0.670 stops error, merged 0.138; where things moved 0.039
+    hdr +0/-2/+2/-4/+4 one photo 0.670 stops error, merged 0.136; where things moved 0.035
+    hdr from JPEG: 0.8 % of the picture was white in the middle photo, 0.1 % after
+    hdrstack 7 positions, 0 photos lost: focus stack of the normal photos 0.269 stops error, all together 0.060; order [1, 2, 3, 0, 4, 5, 6]
+    hdrstack 7 positions, 2 photos lost: focus stack of the normal photos 0.269 stops error, all together 0.065; order [1, 2, 3, 0, 4, 5, 6]
+highres    ok      31 s
+    8 photos, 2 times larger: one photo enlarged 37.9 dB, this tool 41.3 dB; it says the detail is 1.00 times finer, really 1.23
+    20 photos, 2 times larger: one photo enlarged 37.9 dB, this tool 44.1 dB; it says the detail is 1.35 times finer, really 1.36
+    tripod: it says there is nothing to gain
+trails     ok      18 s
+    20 photos: lighten 30.9 dB, this tool 46.1 dB; dark sky 1.33 and 1.00 times as bright as it should be; 252 hot pixels removed
+    98 stars followed, 1.34 pixels per photo (true: 1.27); gaps closed: True
+    80 hot pixels right on trails: error typically 0.046, up to 0.091 for 9 in 10; elsewhere on these trails 0.031, 0.073
+    --ground average: sky and land told apart in 100.0 % of the picture; car lights: error 0.884 before, 0.007 after
+    --comet: trails begin at 0.051 and end at 0.152
+light      ok      10 s
+    light painting: 40.1 dB, plain lighten 32.2; places never lit: brightness -0.2 % off
+    hot pixels: error typically 0.029, up to 0.080 for 9 in 10; other places 0.030, 0.055
+    painted with a torch all over: 34.7 dB, plain lighten 35.0
+    multiple exposure: lighten 35.2, darken 35.4, add 35.8, average 39.7, screen 36.4 dB; noise of one photo alone 35.7
+    one photo held the other way up: 39.7 dB
+focus      ok      34 s
+    8 photos: simple method 38.1 dB (at edges in depth 36.0), this tool 38.4 dB (36.5)
+    20 photos: simple method 33.8 dB (at edges in depth 32.7), this tool 36.8 dB (34.8)
+    order of the focus found: 18 of 18 series
+gnd        ok      17 s
+    60 of 60 horizons found, typically 0.4 % of the picture height off
+    photos at +0/-2/+2, medium edge: 35.7 dB, darkening one photo 23.5; typically 0.000 stops off the filter's own curve
+    photos at +0/-3, hard edge, upright: 36.8 dB, darkening one photo 23.6; typically 0.001 stops off the filter's own curve
+    photos at +0/+0/+0/+0/-2, soft edge, upright: 36.1 dB, darkening one photo 24.5; typically 0.000 stops off the filter's own curve
+timelapse  ok      20 s
+    raw, fixed exposure                flicker in the video 0.0006 stops, without the correction 0.0509
+    raw, automatic exposure at dusk    flicker in the video 0.0010 stops, without the correction 0.0717
+    jpeg, white balance wanders        flicker in the video 0.0019 stops, without the correction 0.0675
+    the file: prores,HQ,yuv422p10le,bt709,40
+    raw, on a Mac without ffmpeg       flicker in the video 0.0009 stops, without the correction 0.0475
+motion     ok      22 s
+    raw, tripod            11 photos, shown in 5 places (1 3 5 7 9): 43.6 dB at the figures (lighten 26.4, darken 18.5), 44.4 elsewhere (one photo: 44.4)
+    raw, hand-held         10 photos, shown in 5 places (1 3 5 7 9): 43.3 dB at the figures (lighten 19.6, darken 20.6), 42.7 elsewhere (one photo: 42.6)
+    jpeg, hand-held        11 photos, shown in 5 places (1 3 5 7 9): 44.5 dB at the figures (lighten 17.7, darken 16.9), 45.5 elsewhere (one photo: 45.5)
+    raw, slow figure       18 photos, shown in 4 places (0 4 9 14): 38.4 dB at the figures (lighten 20.1, darken 24.6), 41.5 elsewhere (one photo: 41.5)
+double     ok       2 s
+    one photo has 35.7 dB; blends: lighten 35.1, darken 35.4, add 35.8, average 39.7, screen 36.4
+best       ok      16 s
+    camera shake, raw      order agrees to 0.82; the first has 0.2 px of blur (0.2 to 2.9 in the series); blur found to 0.7 px
+    camera shake, jpeg     order agrees to 0.95; the first has 0.3 px of blur (0.3 to 2.5 in the series); blur found to 0.8 px
+    something moves, raw   order agrees to 0.96; the first has 0.4 px of blur (0.4 to 5.7 in the series); blur found to 0.8 px
+    something moves, jpeg  order agrees to 0.88; the first has 0.7 px of blur (0.5 to 4.9 in the series); blur found to 0.9 px
+All tests passed in 258 s

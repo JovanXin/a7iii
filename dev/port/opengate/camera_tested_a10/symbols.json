@@ -1,0 +1,73 @@
+{
+  "symbols": {
+    "og_tick_cb": 1293,
+    "og_vu_api": 21444,
+    "og_obj_api": 21452,
+    "og_ds_col_hook": 21465,
+    "__smod_bss": 54616,
+    "og_tkhd_c": 185,
+    "og_on": 4121,
+    "og_off": 13049,
+    "og_cfg": 13057
+  },
+  "bss": 256,
+  "dev": false,
+  "meta": {
+    "name": "Open Gate 3:2",
+    "file": "/Users/jovanxin/a7iii-lab/dev/port/opengate/work/theirs/src/opengate_7m3/build/OpenGate7M3.mod",
+    "code_bytes": 54616,
+    "hooks": 2,
+    "submenu_items": 2,
+    "targets": 0,
+    "excl_group": 0,
+    "size": 55184,
+    "sha256": "3ad4f7f128dc65e651a19aa40f9cd800d4b272d31df607016d7de36a330a0ddb",
+    "reloc_libs": {
+      "libObj.so": [
+        "0x62c0000",
+        "0x75ef000"
+      ],
+      "libmpr.so": [
+        "0x75ef000",
+        "0x82b3000"
+      ],
+      "viewUnified2.so": [
+        "0x1436c000",
+        "0x14dfa000"
+      ]
+    },
+    "reloc_words": [
+      {
+        "offset": "0x53c4",
+        "value": "0x14659db3",
+        "lib": "viewUnified2.so"
+      },
+      {
+        "offset": "0x53c8",
+        "value": "0x1465b585",
+        "lib": "viewUnified2.so"
+      },
+      {
+        "offset": "0x53cc",
+        "value": "0x68a1079",
+        "lib": "libObj.so"
+      },
+      {
+        "offset": "0x53d0",
+        "value": "0x68a1427",
+        "lib": "libObj.so"
+      },
+      {
+        "offset": "0x53fc",
+        "value": "0x6562db3",
+        "lib": "libObj.so"
+      },
+      {
+        "offset": "0x5410",
+        "value": "0x7e06921",
+        "lib": "libmpr.so"
+      }
+    ],
+    "reloc_bss_caps": "reference_layout_ilce7m3.bss.json"
+  }
+}

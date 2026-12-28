@@ -1,0 +1,5 @@
+  camera shake, raw      order agrees to 0.82; the first has 0.2 px of blur (0.2 to 2.9 in the series)
+  camera shake, jpeg     order agrees to 0.95; the first has 0.3 px of blur (0.3 to 2.5 in the series)
+  something moves, raw   order agrees to 0.94; the first has 0.4 px of blur (0.4 to 5.7 in the series)
+  something moves, jpeg  order agrees to 0.80; the first has 0.7 px of blur (0.5 to 4.9 in the series)
+exit 0 after 14 s

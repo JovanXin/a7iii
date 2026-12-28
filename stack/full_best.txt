@@ -1,0 +1,33 @@
+
+The sharpest from 20 photos, DSC00001 to DSC00020
+   Lining up: photo 1 of 19
+   Lining up: photo 19 of 19, about 5 s left
+   Looking for what moves: photo 1 of 20
+   Looking for what moves: photo 20 of 20, about 5 s left
+   Following it: photo 1 of 20
+   Following it: photo 20 of 20
+   Comparing ...
+   Saving ...
+   Copied: DSC00002 (sharpest), DSC00016 (+0.2 px), DSC00008 (+0.3 px), DSC00009 (+0.3 px), DSC00018 (+0.6 px).
+   px: how many pixels of blur more than the sharpest photo.
+   Next: DSC00003 (+0.2 px), DSC00015 (+0.3 px), DSC00010 (+0.3 px), DSC00012 (+0.3 px), DSC00014 (+0.5 px), DSC00006 (+0.5 px) and 9 more.
+   They come from different moments of the series. Something moves in them; its own blur counts, too. Your photos stay where they are.
+   Done in 31 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst/stacked/DSC00001_best
+       32.18 real        76.17 user        29.30 sys
+          1180598272  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             8488193  page reclaims
+                  40  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 701  voluntary context switches
+              198894  involuntary context switches
+       1015886084043  instructions retired
+        341835784815  cycles elapsed
+           847054456  peak memory footprint

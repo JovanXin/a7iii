@@ -1,0 +1,5 @@
+  light painting: 40.1 dB, plain lighten 32.2; places never lit: brightness -0.2 % off
+  painted with a torch all over: 34.7 dB, plain lighten 35.1
+  multiple exposure: lighten 35.2, darken 35.4, add 35.8, average 39.7, screen 36.4 dB; noise of one photo alone 35.7
+  one photo held the other way up: 39.7 dB
+exit 0 after 11 s

@@ -1,0 +1,31 @@
+lab-2: the author's 2026-12-22 pack with our own mods (FilmSims3D.mod, RecipeLab.mod, ArriCurves.mod, Sixk2430.mod, OpenGate7M3.mod, CinemaHUD.mod, Pro422Advanced.mod, Face120p.mod, FnTiles.mod, FalseColor.mod, ShotLab.mod, PreCapture.mod, MultiShot.mod, FocusLab.mod, FrameLab.mod, ExpoLab.mod, MotionLog.mod, LongClips.mod, WiFiSync.mod, RawProbe.mod, RearLcd60fps.mod, SLog3Ext.mod, SilentShutterUnlock.mod).
+Our mods have run in the camera emulator only, not on a real camera. Everything else is the v2 pack's own bytes, except the loader's guard (src/guard/mlv2_guard_screen.c) and the loader's core (src/loader_big).
+guard     75164 B  acad919da7c1d1527cd1c15ac1fffecada9cb3dedd5131a49135f3e7d6246811  (guard_ilce7m3_screen)
+core.bin  23404 B  34028a289769d5a3c64b9cb136bd2e177eb27052d806fa80e23abcde5e665a28  (room for 48 mods)
+MLV2.TAR  624640 B  e21f9905e226a215e8ce60f7157ec5719f58de338b16c4b91ae321cf6b96d50d
+libJit.so 17116 B  4ee12ea56869e1cfa21f0b5e1d7c10fa9086fdf2e94ceecefdd6613deb2ceafd
+  ShotLab.mod          Shot Lab             27080 B  259793a55f139dbb  hooks ['0x6b23fac', '0x6b8b0f8', '0x69d1078']
+  PreCapture.mod       Pre-Capture          13832 B  84bf7c137daebd57  hooks ['0x6d351b8', '0x6d35408', '0x6d35b22', '0x6d35e34', '0x6b23fc8']
+  MultiShot.mod        Multi Shot            9364 B  b2317fcb431fccc7  hooks ['0x6d8e064', '0x6d7c694']
+  FocusLab.mod         Focus Lab            17692 B  e4ca0e01d505a393  hooks []
+  FrameLab.mod         Frame Lab            11280 B  4af24157fb0073ed  hooks []
+  ExpoLab.mod          Expo Lab             13284 B  04cd9136031d02d6  hooks []
+  MotionLog.mod        Motion Log            7472 B  5a06affa3bcd38b0  hooks []
+  LongClips.mod        Long Clips            1144 B  9d7379d58667cd31  hooks ['0x7af3418']
+  WiFiSync.mod         Wi-Fi Sync           80824 B  0fd081c64f2c088d  hooks ['0x7e46074']
+  RawProbe.mod         RAW Probe            10120 B  f7bf1ef9cba1d5d1  hooks []
+  RearLcd60fps.mod     Rear LCD 60fps         948 B  a0d40d915073a139  hooks ['0x40b5204']
+  SLog3Ext.mod         S-Log3 Ext            1628 B  2b7c18a4ab916d83  hooks []
+  SilentShutterUnlock.mod Silent Unlock         1352 B  2a78ae03ee10601f  hooks ['0x6dff520']
+  Pro422Advanced.mod   Pro 422 Advanced      7260 B  5c39307278b03036  hooks []
+  CinemaHUD.mod        Cinema HUD            9000 B  8b364bcf05d7a280  hooks []
+  Face120p.mod         Face Track 120p       4184 B  b45bc174453a5f69  hooks []
+  FilmSims3D.mod       Film Sims 3D        160704 B  499870ad4ca022ee  hooks ['0x6b23f9c']
+  RecipeLab.mod        Recipe Lab           11696 B  7de4d3ad5a1f542e  hooks ['0x6b23f88']
+  ArriCurves.mod       Arri Curves           2648 B  534dd03b41c15fd6  hooks []
+  MenuTouchFull.mod    Full Touch Menu       5104 B  24ec76dc39f1908a  hooks ['0x68a6dd8', '0x68a6ee4']
+  Sixk2430.mod         6K 24p/30p            3596 B  11bb65b508cf729f  hooks []
+  ModsTabLook.mod      Mods Tab Look         1996 B  d3c6cf786da79235  hooks ['0x6ad59fe']
+  OpenGate7M3.mod      Open Gate 3:2        57308 B  e63aa9e56ee6c8a7  hooks ['0x6562da4', '0x7e06914']
+  FalseColor.mod       False Color          15540 B  3edacb4bf9716602  hooks []
+  FnTiles.mod          Fn Tiles             24672 B  b8431e49302ba480  hooks ['0x63cdcc4', '0x6ad5a7c']

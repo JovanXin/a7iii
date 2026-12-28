@@ -1,0 +1,17 @@
+lab-pack: the author's 2026-12-22 pack with our own mods (FrameLab.mod).
+Our mods have run in the camera emulator only, not on a real camera. Everything else is the v2 pack's own bytes.
+MLV2.TAR  399360 B  701e2d5723d383fcb0650b3fb04b3e6a938ab5c92640272438a1b7c995b12005
+libJit.so 17116 B  c50184ed9ada07be7aec987cd2953fd12c52d3dd7dc059329865f68ffbcd35ef
+  FrameLab.mod         Frame Lab            12060 B  568f4ce3b59e3ee9  hooks []
+  Pro422Advanced.mod   Pro 422 Advanced      6220 B  39aac775fcbbf110  hooks []
+  CinemaHUD.mod        Cinema HUD            8332 B  e21eaffef816f824  hooks []
+  Face120p.mod         Face Track 120p       2848 B  9af3f91dc91a818c  hooks []
+  FilmSims3D.mod       Film Sims 3D        158844 B  f7e604d12a7a22e1  hooks ['0x6b23f9c']
+  RecipeLab.mod        Recipe Lab           10348 B  9896e093e3cd3047  hooks ['0x6b23f88']
+  ArriCurves.mod       Arri Curves           1972 B  9996a4d1d4e4f00d  hooks []
+  MenuTouchFull.mod    Full Touch Menu       5104 B  24ec76dc39f1908a  hooks ['0x68a6dd8', '0x68a6ee4']
+  Sixk2430.mod         6K 24p/30p            2200 B  462a18e66b3aaadb  hooks []
+  ModsTabLook.mod      Mods Tab Look         1996 B  d3c6cf786da79235  hooks ['0x6ad59fe']
+  OpenGate7M3.mod      Open Gate 3:2        55184 B  3ad4f7f128dc65e6  hooks ['0x6562da4', '0x7e06914']
+  FalseColor.mod       False Color          13452 B  00bf3ad32ca0aa9f  hooks []
+  FnTiles.mod          Fn Tiles             24296 B  3b665e15b9b68531  hooks ['0x63cdcc4', '0x6ad5a7c']

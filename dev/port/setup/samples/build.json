@@ -1,0 +1,25 @@
+{
+ "ok": true,
+ "pack": {
+  "id": "my",
+  "name": "My setup",
+  "what": "The big pack with your own settings, buttons and looks.",
+  "folder": "/Users/jovanxin/a7iii-mods/experimental/my_pack",
+  "version": "master-1 + own looks + my setup",
+  "mods": 32,
+  "real": 12,
+  "simulated": 20,
+  "intact": true,
+  "main": true
+ },
+ "changes": [
+  "On right after loading: Frame Lab",
+  "False Color: Palette is S-Log3",
+  "Frame Lab: Lens lines is 35 50 75 85 135, Grid is Golden ratio",
+  "C1: Favourite looks",
+  "C2: False Color",
+  "Favourites: ClassicChrome, Eterna, Velvia, Warm Evening",
+  "Own looks: Warm Evening (29)"
+ ],
+ "warnings": []
+}

@@ -1,0 +1,30 @@
+
+Long exposure from 40 photos, DSC02001 to DSC02040
+   Lining up: photo 1 of 39
+   Lining up: photo 37 of 39, about 5 s left
+   Lining up: photo 39 of 39, about 5 s left
+   Adding up: photo 1 of 39
+   Adding up: photo 26 of 39, about 10 s left
+   Adding up: photo 39 of 39, about 5 s left
+   Saving ...
+   40 photos of 1/500 s together: 0.08 s of light, like an ND filter of 5.3 stops (ND40).
+   Done in 43 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst40/stacked/DSC02001_nd.tif
+           and DSC02001_nd.jpg in the same folder.
+       45.37 real       123.11 user        26.15 sys
+          1072889856  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             7713530  page reclaims
+                  16  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 372  voluntary context switches
+              326953  involuntary context switches
+       1631397869931  instructions retired
+        477824555625  cycles elapsed
+           956122600  peak memory footprint

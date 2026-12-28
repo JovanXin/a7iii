@@ -1,0 +1,34 @@
+
+Star trails from 20 photos, DSC00001 to DSC00020
+   Averaging: photo 1 of 20
+   Averaging: photo 20 of 20
+   Following the stars: photo 1 of 16
+   Following the stars: photo 16 of 16
+   Adding the trails: photo 1 of 20
+   Adding the trails: photo 16 of 20, about 5 s left
+   Adding the trails: photo 20 of 20, about 5 s left
+   Saving ...
+   277 stars followed; they move 6.2 pixels from photo to photo.
+   Gaps of about 2 s between the photos were closed along the path of the stars.
+   Sky and land were told apart by themselves; check the edge between them.
+   287 hot pixels removed.
+   Done in 33 s: /Users/jovanxin/a7iii-lab/stack/syn/full/night/stacked/DSC00001_trails_2.tif
+           and DSC00001_trails_2.jpg in the same folder.
+       35.72 real        60.20 user        20.22 sys
+          1147764736  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             5360332  page reclaims
+                  74  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 230  voluntary context switches
+              215384  involuntary context switches
+        627566510068  instructions retired
+        214696401393  cycles elapsed
+          1005930008  peak memory footprint

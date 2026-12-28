@@ -1,0 +1,41 @@
+// test_page.mjs URL DOWNLOAD_FOLDER PIN [PICTURE_FOLDER] : drives the gallery page in a hidden Chrome (own empty profile) and
+// prints one JSON line per step for test_page.py. No packages needed.
+import {spawn} from 'node:child_process'; import {writeFileSync,mkdtempSync,rmSync,readdirSync} from 'node:fs'; import {createInterface} from 'node:readline'
+const [,,url,down,pin,pics]=process.argv,prof=mkdtempSync(down+'/../prof');
+const ch=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--disable-gpu','--no-first-run','--hide-scrollbars','--remote-debugging-port=0','--user-data-dir='+prof,'about:blank'],{stdio:['ignore','ignore','pipe']});
+const at=await new Promise(r=>{let b='';ch.stderr.on('data',d=>{b+=d;const m=b.match(/ws:\/\/[^\s]+/);if(m)r(m[0])})});
+const s=new WebSocket(at);await new Promise(r=>s.onopen=r);
+let n=0,bad=[];const p=new Map,done=[];
+s.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){p.get(m.id)?.(m.result??m);p.delete(m.id)}else if(m.method=='Runtime.exceptionThrown')bad.push(m.params.exceptionDetails.exception?.description??m.params.exceptionDetails.text);else if(m.method=='Page.downloadProgress'&&m.params.state!='inProgress')done.push(m.params.state)};
+const send=(method,params={},sessionId)=>new Promise(r=>{const id=++n;p.set(id,r);s.send(JSON.stringify({id,method,params,sessionId}))});
+const {targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId:S}=await send('Target.attachToTarget',{targetId,flatten:true});
+await send('Page.enable',{},S);await send('Runtime.enable',{},S);await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:down});
+const js=async t=>{const r=await send('Runtime.evaluate',{expression:t,awaitPromise:true,returnByValue:true,userGesture:true},S);if(r.exceptionDetails)bad.push(r.exceptionDetails.exception?.description);return r.result?.value};
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),until=async(t,ms=9000)=>{for(let i=0;i<ms/100;i++){if(await js(t))return true;await wait(100)}return false};
+const size=(w,h,d=2)=>send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:d,mobile:w<700},S),dark=v=>send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:v?'dark':'light'}]},S);
+const shot=async f=>{if(pics)writeFileSync(pics+'/'+f+'.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'},S)).data,'base64'))};
+const out=(k,v)=>console.log(JSON.stringify([k,v])),load=async k=>{const c=done.length;for(let i=0;i<120&&done.length==c;i++)await wait(100);return done[c]};
+const lines=createInterface({input:process.stdin})[Symbol.asyncIterator](),told=()=>lines.next();
+const left="document.querySelector('#left').textContent",tiles="document.querySelectorAll('.t').length",saved="document.querySelectorAll('.t.saved').length";
+await size(390,844);await dark(false);await send('Page.navigate',{url},S);
+out('gate',await until("!document.querySelector('#gate').hidden"));await shot('1_pin');
+await js("document.querySelector('#pin').value='0000';document.querySelector('#gate button').click()");
+out('wrong',await until("document.querySelector('#bad').textContent.includes('not the PIN')"));
+await js(`document.querySelector('#pin').value='${pin}';document.querySelector('#gate button').click()`);
+out('open',await until(tiles+">0&&!document.querySelector('#app').hidden"));await wait(800);
+out('start',await js(`[${left},${tiles},${saved},document.documentElement.scrollWidth<=innerWidth]`));await shot('2_phone');
+await js("document.querySelector('#sel').click();[...document.querySelectorAll('.t')].slice(1,4).forEach(b=>b.click())");out('chosen',await js("document.querySelector('#get').textContent"));await shot('3_choose');
+await js("document.querySelector('#get').click()");out('zip3',await load());out('after3',await until(saved+'==3'));
+out('before all',await js("document.querySelector('#all').textContent"));await js("document.querySelector('#all').click()");out('zipall',await load());
+out('allsaved',await until(left+".startsWith('All ')"));out('text',await js(left));out('disabled',await js("document.querySelector('#all').disabled"));
+out('shoot',0);await told();out('appears',await until(left+"=='1 left to save'"));out('without reload',await js(tiles));
+await js("document.querySelectorAll('.t')[0].click()");await until("document.querySelector('#pic img')?.complete");await wait(300);out('large',await js("[document.querySelector('#pic img').naturalWidth,document.querySelector('#info').textContent.slice(0,8),document.querySelector('#prev').disabled]"));await shot('4_large');
+await js("document.querySelector('#next').click()");out('older',await js("document.querySelector('#info').textContent.slice(0,8)"));
+await js("document.querySelector('#prev').click();document.querySelector('#jpg').click()");out('jpg',await load());await js("document.querySelector('#close').click()");
+out('none left',await until(left+".startsWith('All ')"));
+out('rawset',0);await told();out('RAW only on the camera',await until(tiles+'==12'));out('bothset',0);await told();out('both again',await until(tiles+'==37&&'+left+".startsWith('All ')"));
+out('busy',0);await told();out('busy text',await until("document.querySelector('#note').textContent.includes('busy')"));await shot('5_busy');out('free',0);await told();
+await js("const k=document.querySelector('#kind');k.value='1';k.onchange({target:k})");out('raw only',await js(tiles));
+await js("k.value='2';k.onchange({target:k})");await size(1280,860,1);await dark(true);await wait(700);await shot('6_desk');
+out('gone',0);await told();out('no connection',await until("document.querySelector('#note').textContent.includes('No connection')",15000));out('back',0);await told();out('asks again',await until("!document.querySelector('#gate').hidden",15000));
+out('errors',bad);await send('Browser.close');setTimeout(()=>{ch.kill();rmSync(prof,{recursive:true,force:true});process.exit()},700);

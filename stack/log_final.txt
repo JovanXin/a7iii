@@ -1,0 +1,18 @@
+cli jpg    ok      73 s
+folder     ok      35 s
+cli raw    ok     117 s
+arw        ok      14 s
+average    ok      35 s
+auto       ok      24 s
+hdr        ok      31 s
+highres    ok      22 s
+trails     ok      13 s
+light      ok       7 s
+focus      ok      25 s
+gnd        ok      14 s
+timelapse  ok      18 s
+motion     ok      21 s
+best       ok      15 s
+double     ok       2 s
+All tests passed in 234 s
+exit 0

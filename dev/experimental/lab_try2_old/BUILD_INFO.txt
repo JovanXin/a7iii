@@ -1,0 +1,21 @@
+lab-try2: the author's 2026-12-22 pack with our own mods (FilmSims3D.mod, RecipeLab.mod, Sixk2430.mod, OpenGate7M3.mod, CinemaHUD.mod, Pro422Advanced.mod, Face120p.mod, FnTiles.mod, FalseColor.mod, ShotLab.mod, PreCapture.mod, MultiShot.mod, FocusLab.mod, FrameLab.mod, ExpoLab.mod).
+Our mods have run in the camera emulator only, not on a real camera. Everything else is the v2 pack's own bytes.
+guard     71172 B  e495dc1c4c44c8b3a5bd6b8d48fee3ce4d345a1da0c3c6b4e3aced91f3a5a4a5  (the author's)
+MLV2.TAR  491520 B  3488722683c6a1732ec27e5c364d312d4b689de3e88758e1210bf0984207e921
+libJit.so 17116 B  928cdb444fa87471d45d00c0879bdec9a493e77a168126c4603a029b631780cf
+  ShotLab.mod          Shot Lab             27080 B  259793a55f139dbb  hooks ['0x6b23fac', '0x6b8b0f8', '0x69d1078']
+  PreCapture.mod       Pre-Capture          13756 B  625c2955a3925fee  hooks ['0x6d351b8', '0x6d35408', '0x6d35b22', '0x6d35e34', '0x6b23fc8']
+  MultiShot.mod        Multi Shot            9364 B  b2317fcb431fccc7  hooks ['0x6d8e064', '0x6d7c694']
+  FocusLab.mod         Focus Lab            17664 B  67c9ed6472af7ce3  hooks []
+  FrameLab.mod         Frame Lab            11264 B  f2b66f74597e6cc0  hooks []
+  ExpoLab.mod          Expo Lab             13284 B  04cd9136031d02d6  hooks []
+  Pro422Advanced.mod   Pro 422 Advanced      7260 B  5c39307278b03036  hooks []
+  CinemaHUD.mod        Cinema HUD            9000 B  8b364bcf05d7a280  hooks []
+  Face120p.mod         Face Track 120p       4184 B  b45bc174453a5f69  hooks []
+  FilmSims3D.mod       Film Sims 3D        160588 B  21d5172207c9d2f7  hooks ['0x6b23f9c']
+  RecipeLab.mod        Recipe Lab           11696 B  7de4d3ad5a1f542e  hooks ['0x6b23f88']
+  MenuTouchFull.mod    Full Touch Menu       5104 B  24ec76dc39f1908a  hooks ['0x68a6dd8', '0x68a6ee4']
+  Sixk2430.mod         6K 24p/30p            3596 B  11bb65b508cf729f  hooks []
+  OpenGate7M3.mod      Open Gate 3:2        57004 B  b6791b2878d40095  hooks ['0x6562da4', '0x7e06914']
+  FalseColor.mod       False Color          15540 B  3edacb4bf9716602  hooks []
+  FnTiles.mod          Fn Tiles             24672 B  b8431e49302ba480  hooks ['0x63cdcc4', '0x6ad5a7c']

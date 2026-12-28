@@ -1,0 +1,32 @@
+
+Focus stack from 20 photos, DSC00001 to DSC00020
+   Lining up: photo 1 of 20
+   Lining up: photo 15 of 20, about 5 s left
+   Lining up: photo 20 of 20, about 5 s left
+   Finding the sharp parts: photo 1 of 20
+   Finding the sharp parts: photo 20 of 20, about 5 s left
+   Putting the picture together: photo 1 of 20
+   Putting the picture together: photo 13 of 20, about 10 s left
+   Putting the picture together: photo 20 of 20, about 5 s left
+   Saving ...
+   Sharp parts came from 20 of the 20 photos.
+   Done in 60 s: /Users/jovanxin/a7iii-lab/stack/syn/full/focus/stacked/DSC00001_focus.tif
+           and DSC00001_focus.jpg in the same folder.
+       62.76 real        99.21 user        35.79 sys
+          1522876416  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             9862277  page reclaims
+                 305  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 657  voluntary context switches
+              408442  involuntary context switches
+       1048533633035  instructions retired
+        399716814519  cycles elapsed
+          1433307008  peak memory footprint

@@ -1,0 +1,62 @@
+p_idle ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 50
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_idle0 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 50
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_idle1 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 51
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_idle2 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 52
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_idle3 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 53
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_idle4 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 54
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_idle5 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 55
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half0 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 57
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half1 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 57
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half2 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 58
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half3 ['0x641dd218', '0x641dd308', '0x70b24540', '0x70b24540'] count 0 faces 0 ctr 58
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half4 ['0x641dd218', '0x641dd308', '0x70b24540', '0x70b24540'] count 0 faces 0 ctr 58
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half5 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 59
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half6 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 59
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half7 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 5b
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half8 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 5e
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half9 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 60
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half10 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 64
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_half11 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 68
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_after ['0x641dd218', '0x641dd308', '0x70b24540', '0x70b24540'] count 0 faces 0 ctr 93
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_idle ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr d7
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half0 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr d7
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half1 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr db
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half2 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr de
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half3 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr e1
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half4 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr e5
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half5 ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr e9
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half6 ['0x641dd218', '0x641dd308', '0x70b24540', '0x70b24540'] count 0 faces 0 ctr ed
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_half7 ['0x641dd218', '0x641dd308', '0x70b24540', '0x70b24540'] count 0 faces 0 ctr f0
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+m_menu ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 45
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 0, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 2, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}
+p_again ['0x641dd218', '0x641dd308', '0x70b14540', '0x70b14540'] count 0 faces 0 ctr 81
+   focus {'cmd': 0, 'lock': 0, 'wtype': 0, 'ing': 2, 'pd': 1, 'area': 0, 'movie': 0, 'free': 0, 'fw': 0, 'fh': 0, 'asp': 0, 'vw': 0, 'vh': 0, 'xy': [65535, 65535, 65535, 65535], 'fixed': 0}

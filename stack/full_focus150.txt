@@ -1,0 +1,51 @@
+
+Focus stack from 150 photos, DSC01001 to DSC01150
+   Lining up: photo 1 of 150
+   Lining up: photo 23 of 150, about 2 min left
+   Lining up: photo 41 of 150, about 85 s left
+   Lining up: photo 64 of 150, about 65 s left
+   Lining up: photo 88 of 150, about 45 s left
+   Lining up: photo 113 of 150, about 25 s left
+   Lining up: photo 149 of 150, about 5 s left
+   Lining up: photo 150 of 150, about 5 s left
+   Finding the sharp parts: photo 1 of 150
+   Finding the sharp parts: photo 34 of 150, about 55 s left
+   Finding the sharp parts: photo 70 of 150, about 35 s left
+   Finding the sharp parts: photo 107 of 150, about 20 s left
+   Finding the sharp parts: photo 142 of 150, about 5 s left
+   Finding the sharp parts: photo 150 of 150, about 5 s left
+   Putting the picture together: photo 1 of 149
+   Putting the picture together: photo 16 of 149, about 2 min left
+   Putting the picture together: photo 32 of 149, about 2 min left
+   Putting the picture together: photo 46 of 149, about 2 min left
+   Putting the picture together: photo 56 of 149, about 2 min left
+   Putting the picture together: photo 65 of 149, about 2 min left
+   Putting the picture together: photo 79 of 149, about 85 s left
+   Putting the picture together: photo 94 of 149, about 65 s left
+   Putting the picture together: photo 107 of 149, about 50 s left
+   Putting the picture together: photo 119 of 149, about 35 s left
+   Putting the picture together: photo 131 of 149, about 25 s left
+   Putting the picture together: photo 144 of 149, about 5 s left
+   Putting the picture together: photo 149 of 149, about 5 s left
+   Saving ...
+   Sharp parts came from 24 of the 150 photos.
+   Done in 5 min 54 s: /Users/jovanxin/a7iii-lab/stack/syn/full/focus150/stacked/DSC01001_focus.tif
+           and DSC01001_focus.jpg in the same folder.
+      356.66 real       669.31 user       282.75 sys
+          1488879616  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            76030447  page reclaims
+                1500  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 805  voluntary context switches
+             2519512  involuntary context switches
+       7517449698864  instructions retired
+       2810587999029  cycles elapsed
+          1490257840  peak memory footprint

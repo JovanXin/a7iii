@@ -1,0 +1,18 @@
+  few          DSC09985 (1 photo)
+  few          DSC09986 (1 photo)
+  few          DSC09987 (1 photo)
+  bracket sure  DSC09988 to DSC09992 (5 photos): bracket, 0 / -2 / +2 / -4 / +4 stops
+  bracket sure  DSC09993 to DSC09995 (3 photos): bracket, 0 / -1 / +1 stops
+  bracket sure  DSC09996 to DSC09998 (3 photos): bracket, 0 / -1 / +1 stops
+  bracket sure  DSC09999 to DSC00002 (3 photos): bracket, 0 / -1 / +1 stops
+  same         DSC00003 to DSC00010 (8 photos): burst, same exposure (1/60 s), hand-held
+  focus  sure  DSC00011 to DSC00022 (12 photos): focus series, the sharp zone moves through the picture
+  both   sure  DSC00023 to DSC00037 (14 photos): HDR focus stack: 5 focus positions with 3 exposures each (0 / -2 / +2 stops), 1 photo missing
+  bracket sure  DSC00038 to DSC00040 (3 photos): bracket, 0 / -2 / +2 stops
+  bracket sure  DSC00041 to DSC00043 (2 photos): bracket, 0 / +2 stops, 1 photo missing
+  bracket sure  DSC00044 to DSC00046 (3 photos): bracket, 0 / -2 / +2 stops
+  night  sure  DSC00047 to DSC00058 (12 photos): night series, 30 s each
+  same         DSC00059 to DSC00066 (8 photos): same exposure (1/4 s), the camera stood still
+  few          DSC00067 to DSC00068 (2 photos)
+  all 12 series recognised
+exit 0 after 44 s

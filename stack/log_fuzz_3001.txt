@@ -1,0 +1,30 @@
+200 runs of 40 series in 227 s, 0 program errors
+  9  motion: I find nothing that clearly moves through these photos. It must change its place against a
+  6  hdrstack: I cannot tell the focus positions apart. Every position needs the same exposures in the sa
+  5  hdr: These photos all have the same exposure, so there is no bracket to merge. Try "clean" (les
+  5  timelapse: "timelapse" needs at least 10 photos. You gave 3.
+  3  nd: These photos have clearly different exposures (3.0 stops apart). For a bracket use "hdr".
+  3  clean: These photos have clearly different exposures (4.0 stops apart). For a bracket use "hdr".
+  3  double: A multiple exposure takes 2 to 9 photos. You gave 12.
+  3  gnd: These photos all have the same exposure, so there is no bracket to merge. Try "clean" (les
+  3  clean: These photos have clearly different exposures (3.0 stops apart). For a bracket use "hdr".
+  2  nd: These photos have clearly different exposures (4.0 stops apart). For a bracket use "hdr".
+  2  highres: "highres" needs at least 4 photos. You gave 3.
+  2  timelapse: "timelapse" needs at least 10 photos. You gave 8.
+  2  hdrstack: "hdrstack" needs at least 4 photos. You gave 2.
+  2  highres: These photos have clearly different exposures (3.0 stops apart). For a bracket use "hdr".
+  2  best: "best" needs at least 3 photos. You gave 2.
+  2  hdrstack: "hdrstack" needs at least 4 photos. You gave 3.
+  1  gnd: The bright side seems to be the top one. Say where the line runs, for example --dark right
+  1  timelapse: "timelapse" needs at least 10 photos. You gave 4.
+  1  motion: "motion" needs at least 3 photos. You gave 2.
+  1  highres: "highres" needs at least 4 photos. You gave 2.
+  1  double: A multiple exposure takes 2 to 9 photos. You gave 10.
+  1  timelapse: "timelapse" needs at least 10 photos. You gave 6.
+  1  highres: None of the photos could be lined up with DSC00005.dng. Do they show the same scene?
+  1  timelapse: "timelapse" needs at least 10 photos. You gave 5.
+  1  timelapse: "timelapse" needs at least 10 photos. You gave 2.
+  1  clean: None of the photos could be lined up with DSC00001.ARW. Do they show the same scene?
+  1  highres: These photos have clearly different exposures (3.1 stops apart). For a bracket use "hdr".
+  1  double: A multiple exposure takes 2 to 9 photos. You gave 15.
+  1  motion: The moving thing stays in almost the same place in all photos, so there is nothing to show

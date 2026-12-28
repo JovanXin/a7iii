@@ -1,0 +1,142 @@
+{
+  "target": "ILCE-7M3",
+  "firmware": "4.04",
+  "version": "lab-2",
+  "stable": false,
+  "base": "final_update_v2 MLV2.TAR 86d2715f3efd6ccf465101c3d7dd47c860bbeb8d3ae8a3a7dc9e8297dec99e14",
+  "files": {
+    "MLV2.TAR": {
+      "bytes": 624640,
+      "sha256": "e21f9905e226a215e8ce60f7157ec5719f58de338b16c4b91ae321cf6b96d50d"
+    },
+    "libJit.so": {
+      "bytes": 17116,
+      "sha256": "4ee12ea56869e1cfa21f0b5e1d7c10fa9086fdf2e94ceecefdd6613deb2ceafd"
+    },
+    "ShotLab.mod": {
+      "display_name": "Shot Lab",
+      "bytes": 27080,
+      "sha256": "259793a55f139dbbaa17707c250de72ff09cc6d6103236032c9c7f2e07597636"
+    },
+    "PreCapture.mod": {
+      "display_name": "Pre-Capture",
+      "bytes": 13832,
+      "sha256": "84bf7c137daebd57798e005629b680b448fb162a153fd97893a8a7ba39cfa978"
+    },
+    "MultiShot.mod": {
+      "display_name": "Multi Shot",
+      "bytes": 9364,
+      "sha256": "b2317fcb431fccc736d2bb89778390b3086788c85d24f2e364681fd2e1c8478d"
+    },
+    "FocusLab.mod": {
+      "display_name": "Focus Lab",
+      "bytes": 17692,
+      "sha256": "e4ca0e01d505a393cdcf59804391e30e6e220ad1ed6327d862f22e4dcc6f8e01"
+    },
+    "FrameLab.mod": {
+      "display_name": "Frame Lab",
+      "bytes": 11280,
+      "sha256": "4af24157fb0073ed1f506fcce9662c6dea191e4c6d08827e2af41f1768b36f26"
+    },
+    "ExpoLab.mod": {
+      "display_name": "Expo Lab",
+      "bytes": 13284,
+      "sha256": "04cd9136031d02d658eb07450b7313106cd99b870a7c05202264ab79031322d3"
+    },
+    "MotionLog.mod": {
+      "display_name": "Motion Log",
+      "bytes": 7472,
+      "sha256": "5a06affa3bcd38b00f8a55c854c2a98d0b05fa52998d499f82bc2687623997c0"
+    },
+    "LongClips.mod": {
+      "display_name": "Long Clips",
+      "bytes": 1144,
+      "sha256": "9d7379d58667cd31e1eb47c5468323071aee58aadd34784b704b227e2adbd98e"
+    },
+    "WiFiSync.mod": {
+      "display_name": "Wi-Fi Sync",
+      "bytes": 80824,
+      "sha256": "0fd081c64f2c088d68ce10da98d61cb5ac0f3fc318c90d2ae520937f9c97dad5"
+    },
+    "RawProbe.mod": {
+      "display_name": "RAW Probe",
+      "bytes": 10120,
+      "sha256": "f7bf1ef9cba1d5d11f017d7ace893d44e11932b06ec5582121a7a572e0c10a83"
+    },
+    "RearLcd60fps.mod": {
+      "display_name": "Rear LCD 60fps",
+      "bytes": 948,
+      "sha256": "a0d40d915073a1396336aa30555480b9f1d19bbe724837757206d0a66d6b34fb"
+    },
+    "SLog3Ext.mod": {
+      "display_name": "S-Log3 Ext",
+      "bytes": 1628,
+      "sha256": "2b7c18a4ab916d83007a643f7eed0027eeaa2a5bd6cbee7a5bf9d8c095b06d9e"
+    },
+    "SilentShutterUnlock.mod": {
+      "display_name": "Silent Unlock",
+      "bytes": 1352,
+      "sha256": "2a78ae03ee10601f7c29b921562e68c9b4e24bbf2914704d279f9397f8731d9f"
+    },
+    "Pro422Advanced.mod": {
+      "display_name": "Pro 422 Advanced",
+      "bytes": 7260,
+      "sha256": "5c39307278b030365e7773fa69ebaaff25054f80a6c83a72c2397dd3cdc90123"
+    },
+    "CinemaHUD.mod": {
+      "display_name": "Cinema HUD",
+      "bytes": 9000,
+      "sha256": "8b364bcf05d7a2808ad2546128ac50568bf4f1d730b122a8901344a1c0c515bd"
+    },
+    "Face120p.mod": {
+      "display_name": "Face Track 120p",
+      "bytes": 4184,
+      "sha256": "b45bc174453a5f69bd05647ca11579119ab087a6737d41d0269c086f06d0b755"
+    },
+    "FilmSims3D.mod": {
+      "display_name": "Film Sims 3D",
+      "bytes": 160704,
+      "sha256": "499870ad4ca022ee99ec477ec64a62fa763cf354ef6bc4256dda23b93a9717f0"
+    },
+    "RecipeLab.mod": {
+      "display_name": "Recipe Lab",
+      "bytes": 11696,
+      "sha256": "7de4d3ad5a1f542ecd310e57f17966f1aa231051edb3790fcc00559c03cca462"
+    },
+    "ArriCurves.mod": {
+      "display_name": "Arri Curves",
+      "bytes": 2648,
+      "sha256": "534dd03b41c15fd65cda52e7ecf722cb86af3acc3b1f8fb9eb033c034125fa4c"
+    },
+    "MenuTouchFull.mod": {
+      "display_name": "Full Touch Menu",
+      "bytes": 5104,
+      "sha256": "24ec76dc39f1908a4a6500bc75d85c2b412daf92e752d32c4c405a6c3a241b37"
+    },
+    "Sixk2430.mod": {
+      "display_name": "6K 24p/30p",
+      "bytes": 3596,
+      "sha256": "11bb65b508cf729f2ea2917658994f0a4616be694f2daf6ffd3fb9afa2e1c722"
+    },
+    "ModsTabLook.mod": {
+      "display_name": "Mods Tab Look",
+      "bytes": 1996,
+      "sha256": "d3c6cf786da79235f7ff113e7a4f98d049547d695ecfd6fdbd119a7605c90da7"
+    },
+    "OpenGate7M3.mod": {
+      "display_name": "Open Gate 3:2",
+      "bytes": 57308,
+      "sha256": "e63aa9e56ee6c8a7e2ed329534c2b48b63524ad1304e369b8ecfc77df65ca46a"
+    },
+    "FalseColor.mod": {
+      "display_name": "False Color",
+      "bytes": 15540,
+      "sha256": "3edacb4bf97166023bed56f00add2dbf1636bfbadacbe4e908bbf59ea126794b"
+    },
+    "FnTiles.mod": {
+      "display_name": "Fn Tiles",
+      "bytes": 24672,
+      "sha256": "b8431e49302ba480d805090593395aca6261490318d820b5f71a9ea8a29569b7"
+    }
+  }
+}

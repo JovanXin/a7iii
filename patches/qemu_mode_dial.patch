@@ -1,0 +1,87 @@
+--- qemu/hw/arm/sony_a6400.c	2026-12-23 22:54:20
++++ qemu_dial/hw/arm/sony_a6400.c	2026-12-23 23:29:44
+@@ -3342,6 +3342,7 @@
+ static int sony_a7c_ev_dial;
+ 
+ static bool sony_body_is_a7c(void);
++static bool sony_body_is_a7m3(void);
+ 
+ static void sony_a7c_set_mode_dial(int pos)
+ {
+@@ -3675,6 +3676,11 @@
+         }
+         return;
+     case Q_KEY_CODE_1 ... Q_KEY_CODE_0:
++        if (sony_body_is_a7m3() && key->down) {
++            /* key 1..9,0 = band 0..9 of the a7 III's own table: values 3 1 b 15 a | 13 7 6 4 5 */
++            sony_a7c_set_mode_dial(code - Q_KEY_CODE_1);
++            return;
++        }
+         if (is_a7c && key->down) {
+             sony_a7c_set_mode_dial(a7c_dial_key[code == Q_KEY_CODE_0 ? 9
+                                                 : code - Q_KEY_CODE_1]);
+@@ -3683,14 +3689,14 @@
+         break;
+     case Q_KEY_CODE_EQUAL:
+     case Q_KEY_CODE_KP_ADD:
+-        if (is_a7c && key->down) {
++        if ((is_a7c || sony_body_is_a7m3()) && key->down) {
+             sony_a7c_set_ev_dial(MIN(sony_a7c_ev_dial + 1, 9));
+             return;
+         }
+         break;
+     case Q_KEY_CODE_MINUS:
+     case Q_KEY_CODE_KP_SUBTRACT:
+-        if (is_a7c && key->down) {
++        if ((is_a7c || sony_body_is_a7m3()) && key->down) {
+             sony_a7c_set_ev_dial(MAX(sony_a7c_ev_dial - 1, -9));
+             return;
+         }
+@@ -3746,6 +3752,34 @@
+             sony_a6400_front_pressed &= ~front;
+         }
+         return;
++    }
++    if (sony_body_is_a7m3()) {
++        static const struct { QKeyCode key; unsigned channel; uint16_t level; } more[] = {
++            { Q_KEY_CODE_F1, 0, 686 }, { Q_KEY_CODE_F2, 1, 45 }, { Q_KEY_CODE_F3, 1, 520 },
++            { Q_KEY_CODE_F4, 8, 45 }, { Q_KEY_CODE_F5, 8, 500 }, { Q_KEY_CODE_F6, 9, 45 }, { Q_KEY_CODE_F7, 9, 500 },
++            { Q_KEY_CODE_F8, 10, 45 },
++        };
++        for (size_t i = 0; i < ARRAY_SIZE(more); i++) {
++            if (more[i].key == code) {
++                cxd90014_adc_set(sony_a6400_rear_adc, more[i].channel, key->down ? more[i].level : 1023);
++                return;
++            }
++        }
++        if (code == Q_KEY_CODE_F9) {
++            qemu_set_irq(qdev_get_gpio_in(sony_a6400_gpio, 33), !key->down);
++            return;
++        }
++        if (code == Q_KEY_CODE_F10 || code == Q_KEY_CODE_F11) {
++            front = code == Q_KEY_CODE_F10 ? BIT(5) : BIT(9);
++            if (key->down) {
++                sony_a6400_front_pressed |= front;
++                sony_a6400_cakey_latch |= front;
++                sony_a6400_cakey_left[code == Q_KEY_CODE_F10 ? 5 : 9] = 2;
++            } else {
++                sony_a6400_front_pressed &= ~front;
++            }
++            return;
++        }
+     }
+     const size_t nkeys = is_a7c ? ARRAY_SIZE(keys_a7c) : ARRAY_SIZE(keys_a6400);
+     for (size_t i = 0; i < nkeys; i++) {
+@@ -8086,6 +8120,12 @@
+ {
+     return sony_active_body &&
+            strcmp(sony_active_body->target_id, "ilce_7c") == 0;
++}
++
++static bool sony_body_is_a7m3(void)
++{
++    return sony_active_body &&
++           strcmp(sony_active_body->target_id, "ilce_7m3") == 0;
+ }
+ static bool sony_a6400_peripherals;
+ static bool sony_a6400_touchscreen;

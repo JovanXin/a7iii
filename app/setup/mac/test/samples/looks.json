@@ -1,0 +1,454 @@
+{
+ "ok": true,
+ "looks": [
+  {
+   "slot": 1,
+   "name": "M2_ST",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 2,
+   "name": "M2_VV",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 3,
+   "name": "M2_VV2",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 4,
+   "name": "M2_NT",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 5,
+   "name": "M2_PT",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 6,
+   "name": "M2_FL",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 7,
+   "name": "M2_FL2",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 8,
+   "name": "M2_FL3",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 9,
+   "name": "M2_IN",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 10,
+   "name": "M2_SH",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 11,
+   "name": "M2_BW",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 12,
+   "name": "M2_SE",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 13,
+   "name": "Provia",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 14,
+   "name": "Velvia",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 15,
+   "name": "Astia",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 16,
+   "name": "ClassicChrome",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 17,
+   "name": "ProNegStd",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 18,
+   "name": "ProNegHi",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 19,
+   "name": "Eterna",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 20,
+   "name": "RealaAce",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 21,
+   "name": "ClassicNeg",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 22,
+   "name": "NostalgicNeg",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 23,
+   "name": "BleachBypass",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 24,
+   "name": "GR_Standard",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 25,
+   "name": "GR_Vivid",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 26,
+   "name": "GR_Positive",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 27,
+   "name": "GR_Negative",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 28,
+   "name": "GR_Monotone",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 29,
+   "name": "Warm Evening",
+   "own": true,
+   "kind": "rec709",
+   "preview": "/Users/jovanxin/a7iii-mods/my/looks/29.png",
+   "cube": "/Users/jovanxin/a7iii-mods/my/looks/29 Evening.cube"
+  },
+  {
+   "slot": 30,
+   "name": "GR_HardMono",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 31,
+   "name": "G9_ClassicNeo",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 32,
+   "name": "G9_LeicaMono",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 33,
+   "name": "G9_MonoD",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 34,
+   "name": "G9_MonoS",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 35,
+   "name": "G9_CineD2",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 36,
+   "name": "G9_CineV2",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 37,
+   "name": "G9_Flat",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 38,
+   "name": "PX_Bright",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 39,
+   "name": "PX_Landscape",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 40,
+   "name": "PX_Natural",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 41,
+   "name": "PX_Portrait",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 42,
+   "name": "PX_Vibrant",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 43,
+   "name": "Leica_M8",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 44,
+   "name": "Neutral",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 45,
+   "name": "Bleach",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 46,
+   "name": "Eastman",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 47,
+   "name": "EastmanRM",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 48,
+   "name": "Eterna",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 49,
+   "name": "IceBlue",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 50,
+   "name": "Jamaica",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 51,
+   "name": "Tungsten",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 52,
+   "name": "Vision",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 53,
+   "name": "VisionTeal",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 54,
+   "name": "Hasselblad",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 55,
+   "name": "HNCS_X2D",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  },
+  {
+   "slot": 56,
+   "name": "HNCS",
+   "own": false,
+   "kind": null,
+   "preview": null,
+   "cube": null
+  }
+ ],
+ "own": 1
+}

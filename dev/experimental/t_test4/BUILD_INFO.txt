@@ -1,0 +1,18 @@
+test-three-mit-mods: the author's 2026-12-22 pack with our own mods (RearLcd60fps.mod, SLog3Ext.mod, SilentShutterUnlock.mod).
+Our mods have run in the camera emulator only, not on a real camera. Everything else is the v2 pack's own bytes, except the loader's guard (src/guard/mlv2_guard_screen.c).
+guard     75164 B  acad919da7c1d1527cd1c15ac1fffecada9cb3dedd5131a49135f3e7d6246811  (guard_ilce7m3_screen)
+MLV2.TAR  399360 B  e08c052d55956be3df9c17b8f1aa82e6674302325a26f42df28c79329b9b6e41
+libJit.so 17116 B  a813db897166dce39384f577d61a7c85fd76589a875f06238ede22e4fb8bd3fa
+  RearLcd60fps.mod     Rear LCD 60fps         948 B  a0d40d915073a139  hooks ['0x40b5204']
+  SLog3Ext.mod         S-Log3 Ext            1628 B  2b7c18a4ab916d83  hooks []
+  SilentShutterUnlock.mod Silent Unlock         1352 B  2a78ae03ee10601f  hooks ['0x6dff520']
+  Pro422Advanced.mod   Pro 422 Advanced      6220 B  39aac775fcbbf110  hooks []
+  CinemaHUD.mod        Cinema HUD            8332 B  e21eaffef816f824  hooks []
+  Face120p.mod         Face Track 120p       2848 B  9af3f91dc91a818c  hooks []
+  FilmSims3D.mod       Film Sims 3D        158844 B  f7e604d12a7a22e1  hooks ['0x6b23f9c']
+  RecipeLab.mod        Recipe Lab           10348 B  9896e093e3cd3047  hooks ['0x6b23f88']
+  MenuTouchFull.mod    Full Touch Menu       5104 B  24ec76dc39f1908a  hooks ['0x68a6dd8', '0x68a6ee4']
+  Sixk2430.mod         6K 24p/30p            2200 B  462a18e66b3aaadb  hooks []
+  OpenGate7M3.mod      Open Gate 3:2        55184 B  3ad4f7f128dc65e6  hooks ['0x6562da4', '0x7e06914']
+  FalseColor.mod       False Color          13452 B  00bf3ad32ca0aa9f  hooks []
+  FnTiles.mod          Fn Tiles             24296 B  3b665e15b9b68531  hooks ['0x63cdcc4', '0x6ad5a7c']

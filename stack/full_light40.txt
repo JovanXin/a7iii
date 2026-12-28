@@ -1,0 +1,32 @@
+
+Light painting from 40 photos, DSC02001 to DSC02040
+   Looking for the light: photo 1 of 40
+   Looking for the light: photo 40 of 40, about 5 s left
+   Collecting soft light: photo 1 of 40
+   Collecting soft light: photo 40 of 40, about 5 s left
+   Adding bright lights: photo 1 of 40
+   Adding bright lights: photo 17 of 40, about 25 s left
+   Adding bright lights: photo 34 of 40, about 5 s left
+   Adding bright lights: photo 40 of 40, about 5 s left
+   Saving ...
+   About 62 percent of the picture was lit in some photos only and comes from those; the rest is the average of all, with less noise.
+   Done in 55 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst40/stacked/DSC02001_light.tif
+           and DSC02001_light.jpg in the same folder.
+       58.19 real        79.75 user        31.73 sys
+           899694592  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             8167290  page reclaims
+                  41  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 353  voluntary context switches
+              164332  involuntary context switches
+        732825437107  instructions retired
+        237065342084  cycles elapsed
+           871515552  peak memory footprint

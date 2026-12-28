@@ -1,0 +1,20 @@
+try1: the author's 2026-12-22 pack with our own mods (FilmSims3D.mod, RecipeLab.mod, ArriCurves.mod, Sixk2430.mod, OpenGate7M3.mod, CinemaHUD.mod, Pro422Advanced.mod, Face120p.mod, FnTiles.mod, ShotLab.mod, FrameLab.mod, FocusLab.mod, ExpoLab.mod).
+Our mods have run in the camera emulator only, not on a real camera. Everything else is the v2 pack's own bytes.
+MLV2.TAR  460800 B  fb831ea474386f98f320ec4e2d2d07111df59e28fbb2336540cd699f607cb885
+libJit.so 17116 B  eb5c41fe75dd6fb8762c7c4a67188d6939adeda9d22a7e6d1e0c9a9c3634e014
+  ShotLab.mod          Shot Lab             24256 B  2ca098ee5ff85e28  hooks ['0x6b23fac', '0x6b8b0f8', '0x69d1078']
+  FrameLab.mod         Frame Lab            10792 B  ca15d3ad9d89f59a  hooks []
+  FocusLab.mod         Focus Lab            16500 B  bdfc174968f4da8b  hooks []
+  ExpoLab.mod          Expo Lab             13120 B  fd980403f4b5fcb7  hooks []
+  Pro422Advanced.mod   Pro 422 Advanced      6436 B  88675fb0c0d73bd4  hooks []
+  CinemaHUD.mod        Cinema HUD            9000 B  8b364bcf05d7a280  hooks []
+  Face120p.mod         Face Track 120p       3424 B  a6b55ed83fe3da72  hooks []
+  FilmSims3D.mod       Film Sims 3D        160588 B  2ee150b16ae49f0f  hooks ['0x6b23f9c']
+  RecipeLab.mod        Recipe Lab           11696 B  41a73efb31ae3c9b  hooks ['0x6b23f88']
+  ArriCurves.mod       Arri Curves           2648 B  534dd03b41c15fd6  hooks []
+  MenuTouchFull.mod    Full Touch Menu       5104 B  24ec76dc39f1908a  hooks ['0x68a6dd8', '0x68a6ee4']
+  Sixk2430.mod         6K 24p/30p            2612 B  cedc8154d3397ddb  hooks []
+  ModsTabLook.mod      Mods Tab Look         1996 B  d3c6cf786da79235  hooks ['0x6ad59fe']
+  OpenGate7M3.mod      Open Gate 3:2        55352 B  e21e9013b345d7a5  hooks ['0x6562da4', '0x7e06914']
+  FalseColor.mod       False Color          13452 B  00bf3ad32ca0aa9f  hooks []
+  FnTiles.mod          Fn Tiles             24672 B  b8431e49302ba480  hooks ['0x63cdcc4', '0x6ad5a7c']

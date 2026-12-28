@@ -1,0 +1,73 @@
+{
+ "ok": true,
+ "packs": [
+  {
+   "id": "master",
+   "name": "Big pack",
+   "what": "The 12 mods of the repository and ours, with our own loader.",
+   "folder": "/Users/jovanxin/a7iii-mods/experimental/master_pack",
+   "version": "master-1",
+   "mods": 32,
+   "real": 13,
+   "simulated": 19,
+   "intact": true,
+   "main": true
+  },
+  {
+   "id": "my",
+   "name": "My setup",
+   "what": "The big pack with your own settings, buttons and looks.",
+   "folder": "/Users/jovanxin/a7iii-mods/experimental/my_pack",
+   "version": "master-1 + own looks + my setup",
+   "mods": 32,
+   "real": 12,
+   "simulated": 20,
+   "intact": true,
+   "main": true
+  },
+  {
+   "id": "v2",
+   "name": "The author's 12",
+   "what": "The author's own pack of 22 December 2026 with the author's loader, unchanged.",
+   "folder": "/Users/jovanxin/a7iii-mods/experimental/final_update_v2",
+   "version": "final-update-20261222b",
+   "mods": 12,
+   "real": 12,
+   "simulated": 0,
+   "intact": true,
+   "main": true
+  },
+  {
+   "id": "master-old",
+   "name": "Big pack, author's loader",
+   "what": "The 12 mods and four of ours with the author's loader, for a camera that refuses the big pack twice.",
+   "folder": "/Users/jovanxin/a7iii-mods/experimental/master_pack/old_loader",
+   "version": "master-1-old",
+   "mods": 16,
+   "real": 12,
+   "simulated": 4,
+   "intact": true,
+   "main": false
+  },
+  {
+   "id": "usual",
+   "name": "The pack of 20 December",
+   "what": "The author's earlier pack.",
+   "folder": "/Users/jovanxin/a7iii-mods/experimental/final_update",
+   "version": "final-update-20261220",
+   "mods": 12,
+   "real": 11,
+   "simulated": 1,
+   "intact": true,
+   "main": false
+  }
+ ],
+ "my": {
+  "exists": true,
+  "stale": false,
+  "made": "2026-12-25T12:44:33-07:00"
+ },
+ "python_ok": true,
+ "looks_ok": true,
+ "problems": []
+}

@@ -1,0 +1,10 @@
+[
+ "4K 24p:0:Stock|150M|300M|300M all-intra",
+ "4K 25p:0:Stock|150M|300M|300M all-intra",
+ "4K 30p:0:Stock|150M|300M",
+ "HD 24p:0:Stock|194M|194M all-intra|50M I every 6",
+ "HD 25p:0:Stock|422 10-bit 194M|422 10-bit 50M|194M|194M all-intra|50M I every 6",
+ "HD 30p:0:Stock|194M|50M I every 6",
+ "HD 50p:0:Stock|422 10-bit 194M|422 10-bit 50M|194M|50M I every 2",
+ "HD 100p:0:Stock|422 10-bit 200M|422 10-bit 300M|100M I every 3"
+]

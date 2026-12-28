@@ -1,0 +1,756 @@
+#!/usr/bin/env python3
+"""Unicorn ARMv7 Thumb-2 end-to-end verification of RecipeLab.mod (A7 III FW 4.04)."""
+import os
+import pathlib
+import struct
+import sys
+import types
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_INTR, UC_HOOK_CODE
+from unicorn.arm_const import (
+    UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R7,
+    UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
+)
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "mod_common"))
+import banner_lock  # noqa: E402
+import banner_text  # noqa: E402
+from core_sim import CoreSim  # noqa: E402
+
+MOD_PATH = pathlib.Path(os.environ.get("MOD_PATH",   # MOD_PATH=.../components/experimental/RecipeLab.mod for the experimental build
+    "/Users/lovewaveph/Movies/Sony-A7III-10bit-Research/mods_menu_custom/components/RecipeLab.mod"))
+
+MOD_BASE   = 0x50000000
+STACK_TOP  = 0x50400000
+HEAP_BASE  = 0x50200000
+OSD_A_VA   = 0x51000000
+OSD_B_VA   = 0x51100000
+OSD_SIZE   = 0x00096000
+LR_SENT    = 0x500ff000
+
+# Shifted runtime library bases (different from reference_layout_ilce7m3.txt to prove RLC1 works!)
+LIVE_OBJ_BASE = 0x09000000
+LIVE_VU_BASE  = 0x18000000
+REF_OBJ_BASE  = 0x062c0000
+REF_VU_BASE   = 0x1436c000
+
+def main():
+    raw = MOD_PATH.read_bytes()
+    magic, ver, flags, name, csz, fnv, bss, on_off, off_off, nh = struct.unpack_from("<III32sIIIIII", raw, 0)
+    assert magic == 0x444f4d53 and ver == 2
+    assert (flags & 4) and (flags & 16), f"Expected RLC1 + ACTION flags, got {flags:#x}"
+    assert name.split(b"\x00")[0] == b"Recipe Lab"
+    assert nh == 1
+
+    # Parse hook
+    hook_target, patch_sz, fixup_off = struct.unpack_from("<IBB", raw, 68)
+    tmpl = raw[68 + 24 : 68 + 40]
+    handler_off = struct.unpack_from("<I", tmpl, fixup_off)[0]
+
+    code = bytearray(raw[68 + nh * 40 : 68 + nh * 40 + csz])
+
+    # Parse & apply RLC1 table just like core.bin does
+    rlc_off = 68 + nh * 40 + csz
+    rlc_magic, nlib, nrel = struct.unpack_from("<IHH", raw, rlc_off)
+    assert rlc_magic == 0x31434c52, f"Bad RLC1 magic {rlc_magic:#x}"
+    pos = rlc_off + 8
+    lib_bias = []
+    for _ in range(nlib):
+        ref_lo, ref_hi = struct.unpack_from("<II", raw, pos)
+        lname = raw[pos + 8 : pos + 32].split(b"\x00")[0].decode()
+        pos += 32
+        if lname == "libObj.so":
+            lib_bias.append(LIVE_OBJ_BASE - ref_lo)
+        elif lname == "viewUnified2.so":
+            lib_bias.append(LIVE_VU_BASE - ref_lo)
+        else:
+            raise AssertionError(f"Unexpected lib {lname}")
+    for _ in range(nrel):
+        entry = struct.unpack_from("<I", raw, pos)[0]
+        pos += 4
+        coff = entry & 0x00ffffff
+        lidx = entry >> 24
+        old = struct.unpack_from("<I", code, coff)[0]
+        new = (old + lib_bias[lidx]) & 0xffffffff
+        struct.pack_into("<I", code, coff, new)
+
+    mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+    mu.mem_map(MOD_BASE, 0x100000)
+    mu.mem_map(STACK_TOP - 0x10000, 0x10000)
+    mu.mem_map(HEAP_BASE, 0x100000)
+    mu.mem_map(OSD_A_VA, 0x100000)
+    mu.mem_map(OSD_B_VA, 0x100000)
+    mu.mem_map(LIVE_VU_BASE, 0x700000)
+    mu.mem_map(LIVE_OBJ_BASE, 0x900000)
+    GFXENG_VA, CANVAS_VA = 0x54000000, 0x54010000
+    mu.mem_map(GFXENG_VA, 0x1000)
+    mu.mem_map(CANVAS_VA, 0x1000)
+    gpu_events = []
+    def gpu_hook(uc, addr, sz, ud):
+        r0, r1, r2, r3 = (uc.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3))
+        off = addr - LIVE_OBJ_BASE
+        if off == 0x5e1078:
+            uc.reg_write(UC_ARM_REG_R0, GFXENG_VA)
+        elif off == 0x60dfb0:
+            uc.reg_write(UC_ARM_REG_R0, CANVAS_VA)
+        elif off == 0x611fb4:
+            gpu_events.append(("scissor", r0, r1, r2, r3))
+        elif off == 0x6120e8:
+            gpu_events.append(("begin", r0))
+        elif off == 0x61211e:
+            gpu_events.append(("end",))
+        elif off == 0x812344:
+            col = tuple(uc.mem_read(r1, 4))
+            rect = struct.unpack("<hhhh", uc.mem_read(r2, 8))
+            gpu_events.append(("rect", col, rect))
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+    for off in (0x5e1078, 0x60dfb0, 0x611fb4, 0x6120e8, 0x61211e, 0x812344):
+        mu.hook_add(UC_HOOK_CODE, gpu_hook, begin=LIVE_OBJ_BASE + off, end=LIVE_OBJ_BASE + off + 1)
+
+    mu.mem_write(MOD_BASE, bytes(code))
+    mu.mem_write(LIVE_VU_BASE + 0x63fc55, b"@M00B\x00")
+
+    # Mock Model singleton + vtable
+    MODEL_OBJ = HEAP_BASE + 0x80000
+    MODEL_VT  = HEAP_BASE + 0x80100
+    MODEL_SET = LIVE_VU_BASE + 0x6f0000 | 1
+    mu.mem_write(MODEL_OBJ, struct.pack("<I", MODEL_VT))
+    mu.mem_write(MODEL_VT + 0x44, struct.pack("<I", MODEL_SET))
+
+    # Stub addresses
+    STUB_NEW        = LIVE_VU_BASE + 0x15867c
+    STUB_PLIST_CTOR = LIVE_VU_BASE + 0x15d230
+    STUB_PLIST_ADD  = LIVE_VU_BASE + 0x15c7b8
+    STUB_REQ_EXEC   = LIVE_VU_BASE + 0x15aa58
+    STUB_PINT_CTOR  = LIVE_VU_BASE + 0x1617cc
+    STUB_GET_MODEL  = LIVE_VU_BASE + 0x161950
+    STUB_RESUME_PUSH= LIVE_OBJ_BASE + 0x863f94
+
+    # Put `bx lr` at ARM stubs and Thumb stubs
+    for a in (STUB_NEW, STUB_PLIST_CTOR, STUB_PLIST_ADD, STUB_REQ_EXEC):
+        mu.mem_write(a, b"\x1e\xff\x2f\xe1")  # ARM bx lr
+    for a in (STUB_PINT_CTOR, STUB_GET_MODEL, MODEL_SET & ~1, STUB_RESUME_PUSH):
+        mu.mem_write(a, b"\x70\x47")          # Thumb bx lr
+
+    heap_ptr = [HEAP_BASE]
+    param_vals = {}
+    param_lists = {}
+    recorded_execs = []
+    recorded_model_sets = []
+    orig_push_calls = []
+
+    def on_code(uc, addr, size, user_data):
+        if addr == STUB_NEW:
+            sz = uc.reg_read(UC_ARM_REG_R0)
+            p = heap_ptr[0]
+            heap_ptr[0] += (sz + 15) & ~15
+            uc.reg_write(UC_ARM_REG_R0, p)
+        elif addr == STUB_PLIST_CTOR:
+            pl = uc.reg_read(UC_ARM_REG_R0)
+            param_lists[pl] = {}
+        elif addr == STUB_PINT_CTOR:
+            p = uc.reg_read(UC_ARM_REG_R0)
+            v = struct.unpack("<i", struct.pack("<I", uc.reg_read(UC_ARM_REG_R1)))[0]
+            param_vals[p] = v
+        elif addr == STUB_PLIST_ADD:
+            pl = uc.reg_read(UC_ARM_REG_R0)
+            key = uc.reg_read(UC_ARM_REG_R1)
+            p = uc.reg_read(UC_ARM_REG_R2)
+            param_lists[pl][key] = param_vals.get(p)
+        elif addr == STUB_REQ_EXEC:
+            mptr = uc.reg_read(UC_ARM_REG_R0)
+            cmd = uc.reg_read(UC_ARM_REG_R1)
+            pl = uc.reg_read(UC_ARM_REG_R2)
+            mname = uc.mem_read(mptr, 6).split(b"\x00")[0].decode()
+            recorded_execs.append((mname, cmd, dict(param_lists.get(pl, {}))))
+            uc.reg_write(UC_ARM_REG_R0, 0)
+        elif addr == STUB_GET_MODEL:
+            uc.reg_write(UC_ARM_REG_R0, MODEL_OBJ)
+        elif addr == (MODEL_SET & ~1):
+            item_id = uc.reg_read(UC_ARM_REG_R1)
+            val = uc.reg_read(UC_ARM_REG_R2)
+            recorded_model_sets.append((item_id, val))
+            uc.reg_write(UC_ARM_REG_R0, 1)
+        elif addr == STUB_RESUME_PUSH:
+            orig_push_calls.append(uc.reg_read(UC_ARM_REG_R0))
+            uc.reg_write(UC_ARM_REG_R0, 0x1234)
+            # Trampoline pushed {r4-r8, lr} and sub sp, #16 -> unwind!
+            sp = uc.reg_read(UC_ARM_REG_SP) + 16
+            r4, r5, r6, r7, r8, lr = struct.unpack("<6I", uc.mem_read(sp, 24))
+            uc.reg_write(UC_ARM_REG_SP, sp + 24)
+            uc.reg_write(UC_ARM_REG_LR, lr)
+
+    for a in (STUB_NEW, STUB_PLIST_CTOR, STUB_PLIST_ADD, STUB_REQ_EXEC, STUB_PINT_CTOR, STUB_GET_MODEL, MODEL_SET & ~1, STUB_RESUME_PUSH):
+        mu.hook_add(UC_HOOK_CODE, on_code, begin=a, end=a + 1)
+
+    maps_bytes = (
+        f"{OSD_A_VA:08x}-{OSD_A_VA+OSD_SIZE:08x} rw-s 22a80000 00:05 9 /dev/stream\n"
+        f"{OSD_B_VA:08x}-{OSD_B_VA+OSD_SIZE:08x} rw-s 22b16000 00:05 9 /dev/stream\n"
+        "40000000-40010000 r-xp 00000000 1f:02 77 /usr/lib/libfoo.so\n"
+        "51200000-51300000 rw-s 3c000000 00:05 9 /dev/stream\n"
+    ).encode()
+    log_out = []
+    maps_pos = [0]
+    opened = []      # paths opened (except /proc/self/maps and the log)
+    pe_writes = []   # bytes written to /tmp_bt/mods/rl_pe
+    fd_path = {}
+
+    def on_svc(uc, intno, user_data):
+        nr = uc.reg_read(UC_ARM_REG_R7)
+        if nr == 5:  # open
+            p = uc.mem_read(uc.reg_read(UC_ARM_REG_R0), 64).split(b"\x00")[0].decode()
+            if p == "/proc/self/maps":
+                maps_pos[0] = 0
+                uc.reg_write(UC_ARM_REG_R0, 10)
+            elif p == "/tmp_bt/mods/rl_pe":
+                uc.reg_write(UC_ARM_REG_R0, 14)
+            elif p in ("/dev/mem", "/dev/stream"):
+                fd = 12 if p == "/dev/stream" else 13
+                opened.append((p, uc.reg_read(UC_ARM_REG_R1))); fd_path[fd] = p
+                uc.reg_write(UC_ARM_REG_R0, fd)
+            else:
+                uc.reg_write(UC_ARM_REG_R0, 11)
+        elif nr == 3:  # read
+            fd = uc.reg_read(UC_ARM_REG_R0)
+            buf = uc.reg_read(UC_ARM_REG_R1)
+            cnt = uc.reg_read(UC_ARM_REG_R2)
+            if fd == 10:
+                chunk = maps_bytes[maps_pos[0] : maps_pos[0] + cnt]
+                maps_pos[0] += len(chunk)
+                uc.mem_write(buf, chunk)
+                uc.reg_write(UC_ARM_REG_R0, len(chunk))
+            else:
+                uc.reg_write(UC_ARM_REG_R0, 0)
+        elif nr == 4 and uc.reg_read(UC_ARM_REG_R0) == 14:  # rl_pe flag file
+            pe_writes.append(bytes(uc.mem_read(uc.reg_read(UC_ARM_REG_R1), uc.reg_read(UC_ARM_REG_R2))).decode())
+            uc.reg_write(UC_ARM_REG_R0, uc.reg_read(UC_ARM_REG_R2))
+        elif nr == 4:  # write
+            log_out.append(bytes(uc.mem_read(uc.reg_read(UC_ARM_REG_R1), uc.reg_read(UC_ARM_REG_R2))).decode())
+            uc.reg_write(UC_ARM_REG_R0, uc.reg_read(UC_ARM_REG_R2))
+        elif nr == 6:  # close
+            uc.reg_write(UC_ARM_REG_R0, 0)
+        else:
+            uc.reg_write(UC_ARM_REG_R0, 0)
+
+
+    # Syscalls of the banner keeper: clone (120), anonymous mmap2 (192, fd=-1), sigprocmask (175),
+    # nanosleep (162). clone() returns a fake tid; the test runs the keeper body itself (step K).
+    KSTACK = 0x50600000
+    mu.mem_map(KSTACK, 0x10000)
+    kev = {"clone": [], "sleep": 0, "sigmask": [], "on_sleep": None}
+
+    OSD_GONE = set()          # OSD VAs the "camera" has unmapped (movie round trip)
+    MOVIE_VA = 0x52000000
+    mu.mem_map(MOVIE_VA, 0x100000)
+    # Own /dev/mem maps (stability pack 2026-12-09): mmap2(/dev/mem, pgoff = PA >> 12) -> the plane's VA here.
+    DEVMEM_VA = {0x22a80000: OSD_A_VA, 0x22b16000: OSD_B_VA, 0xfe33a000: MOVIE_VA}
+    devmem_maps = []
+    MMAP_FAIL = set()
+    FS_SHM_PA, FS_SHM_VA = 0x04860000, 0x53000000
+    mu.mem_map(FS_SHM_VA, 0x1000)
+    FS_VT_PA, FS_VT_VA = 0x04725000, 0x53010000   # av-cam's colour table A (+0x618), hooked by Film Sims 3D
+    mu.mem_map(FS_VT_VA, 0x1000)
+    fs_maps = []
+    LOADER = []               # the real core.bin with a record of this mod (step R)
+    CLOCK = [0]               # CLOCK_MONOTONIC in ms (step L)
+    OSD_EXTRA = []            # OSD VAs it mapped instead
+
+    def keeper_svc(uc):
+        nr = uc.reg_read(UC_ARM_REG_R7)
+        if nr == 144:  # msync: 0 if the whole range is a live OSD map, else -ENOMEM
+            lo, ln = uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)
+            ok = any(b not in OSD_GONE and b <= lo and lo + ln <= b + 0x100000
+                     for b in [OSD_A_VA, OSD_B_VA] + OSD_EXTRA)
+            ok = ok or any(c.REC & ~0xfff <= lo and lo + ln <= c.REC + 0x1000 for c in LOADER)
+            uc.reg_write(UC_ARM_REG_R0, 0 if ok else (-12) & 0xffffffff)
+            return True
+        if nr == 263:  # clock_gettime
+            ms = CLOCK[0] & 0xffffffffffff
+            uc.mem_write(uc.reg_read(UC_ARM_REG_R1), struct.pack("<2I", ms // 1000, ms % 1000 * 1000000))
+            uc.reg_write(UC_ARM_REG_R0, 0)
+            return True
+        if nr == 120:
+            kev["clone"].append((uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1), uc.reg_read(UC_ARM_REG_R4)))
+            uc.reg_write(UC_ARM_REG_R0, 4242)
+            return True
+        if nr == 192 and uc.reg_read(UC_ARM_REG_R4) == 0xFFFFFFFF:
+            uc.reg_write(UC_ARM_REG_R0, KSTACK)
+            return True
+        if nr == 192:
+            pa = (uc.reg_read(UC_ARM_REG_R5) << 12) & 0xffffffff
+            if pa in (FS_SHM_PA, FS_VT_PA):   # PE guard and look check: read-only views of Film Sims 3D's SHM page, table A
+                assert uc.reg_read(UC_ARM_REG_R1) == 0x1000 and uc.reg_read(UC_ARM_REG_R2) == 1
+                fs_maps.append(pa)
+                uc.reg_write(UC_ARM_REG_R0, FS_SHM_VA if pa == FS_SHM_PA else FS_VT_VA)
+                return True
+            assert uc.reg_read(UC_ARM_REG_R1) == OSD_SIZE and uc.reg_read(UC_ARM_REG_R2) == 3 and uc.reg_read(UC_ARM_REG_R3) == 1
+            devmem_maps.append(pa)
+            dev = fd_path.get(uc.reg_read(UC_ARM_REG_R4))
+            want_dev = "/dev/mem" if pa >= 0xfe000000 else "/dev/stream"
+            ok = dev == want_dev and pa not in MMAP_FAIL
+            uc.reg_write(UC_ARM_REG_R0, DEVMEM_VA.get(pa, (-22) & 0xffffffff) if ok else (-22) & 0xffffffff)
+            return True
+        if nr == 175:
+            kev["sigmask"].append((uc.reg_read(UC_ARM_REG_R0), bytes(uc.mem_read(uc.reg_read(UC_ARM_REG_R1), 8)),
+                                   uc.reg_read(UC_ARM_REG_R3)))
+            uc.reg_write(UC_ARM_REG_R0, 0)
+            return True
+        if nr == 162:
+            kev["sleep"] += 1
+            if kev["on_sleep"]:
+                kev["on_sleep"]()
+            uc.reg_write(UC_ARM_REG_R0, 0)
+            return True
+        return False
+
+    def loader_svc(uc):
+        if not (LOADER and LOADER[0].owns(uc.reg_read(UC_ARM_REG_PC))):
+            return False
+        LOADER[0].svc(uc)
+        return True
+
+    mu.hook_add(UC_HOOK_INTR, lambda uc, i, u: loader_svc(uc) or keeper_svc(uc) or on_svc(uc, i, u))
+
+    def call_thumb(entry, r0=0, r1=0, r2=0):
+        mu.reg_write(UC_ARM_REG_SP, STACK_TOP)
+        mu.reg_write(UC_ARM_REG_LR, LR_SENT | 1)
+        mu.reg_write(UC_ARM_REG_R0, r0)
+        mu.reg_write(UC_ARM_REG_R1, r1)
+        mu.reg_write(UC_ARM_REG_R2, r2)
+        mu.reg_write(UC_ARM_REG_R4, 0)      # on(): no loader record
+        mu.emu_start(entry | 1, LR_SENT)
+        return mu.reg_read(UC_ARM_REG_R0)
+
+    screen = banner_lock.SonyScreen(mu, LIVE_OBJ_BASE, call_thumb)
+
+    # 1. Call rl_life(1) -> arms on Classic Chrome (idx=11)
+    call_thumb(MOD_BASE + on_off, 1)
+    on_lines = "".join(log_out).splitlines()
+    assert not any(l.split()[0] in ("map", "evt", "sec", "osd_chk", "smp_pass", "occ") for l in on_lines), on_lines
+    assert devmem_maps == [], f"photo: the camera's own views, no own maps: {devmem_maps}"
+    assert opened == [("/dev/mem", 0x101000)] and fs_maps == [FS_SHM_PA], f"only the look check, read-only: {opened} {fs_maps}"
+    assert f"osd {OSD_A_VA:08x}" in on_lines and "osd_pa 22a80001" in on_lines, on_lines
+    print("ON: photo banner through the camera's own /dev/stream views, no diagnostic lines: OK")
+    print("After rl_life(1) [Classic Chrome]:")
+    for e in recorded_execs:
+        print("  requestModelExecute:", e)
+    print("  Model->set:", recorded_model_sets)
+    assert recorded_execs[0] == ("@M00B", 0x5b, {0x2b4: 0})
+    assert recorded_execs[1] == ("@M00B", 0x26, {0x17f: 1, 0x182: 2, 0x185: -1, 0x188: 0})
+    assert recorded_execs[2] == ("@M00B", 0x12, {0x136: 1, 0x139: 3, 0x13c: -1})
+    assert recorded_model_sets[0] == (0x27, 1)
+
+    osd_a_nz = sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_A_VA, OSD_SIZE)) if x != 0)
+    osd_b_nz = sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_B_VA, OSD_SIZE)) if x != 0)
+    print(f"  OSD_A non-zero px={osd_a_nz}, OSD_B non-zero px={osd_b_nz}")
+    assert osd_a_nz > 5000 and osd_b_nz == osd_a_nz
+
+    # 2. core.bin's own MENU post (0x15010102) -> passes through, stays armed
+    EV_BUF = HEAP_BASE + 0x90000
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010102))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 1, "core MENU post must pass through to close menu"
+    assert struct.unpack("<I", mu.mem_read(EV_BUF + 4, 4))[0] == 0x15010112, "core post retagged to A7 III MENU"
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010102))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 2 and struct.unpack("<I", mu.mem_read(EV_BUF + 4, 4))[0] == 0x15010102, "later 0x15010102 untouched"
+
+    # 3. Send KEY_RIGHT_PRESS -> Classic Negative (idx=12: STD, sat=-3, con=+3, sharp=+1, ab=-1, gm=+1 -> -1)
+    recorded_execs.clear()
+    recorded_model_sets.clear()
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010092))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    print("After KEY_RIGHT [Classic Negative]:", recorded_execs)
+    assert recorded_execs[1] == ("@M00B", 0x26, {0x17f: 1, 0x182: 3, 0x185: -3, 0x188: 1})
+    assert recorded_execs[2] == ("@M00B", 0x12, {0x136: 1, 0x139: -1, 0x13c: -1})
+
+    # 4. Send KEY_DOWN_PRESS -> jump to next group: Fuji Film (idx=24: Fuji Pro 400H: LIGHT=9, sat=-2, con=-2, sharp=0, ab=-1, gm=+1 -> -1)
+    recorded_execs.clear()
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010082))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    print("After KEY_DOWN [Fuji Pro 400H]:", recorded_execs)
+    assert recorded_execs[1] == ("@M00B", 0x26, {0x17f: 9, 0x182: -2, 0x185: -2, 0x188: 0})
+    assert recorded_execs[2] == ("@M00B", 0x12, {0x136: 1, 0x139: -1, 0x13c: -1})
+
+    # 4b. A key release the mod does not use passes through and keeps it armed
+    recorded_execs.clear()
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010051))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 3 and not recorded_execs, "unknown release must pass through"
+    assert sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_A_VA, OSD_SIZE)) if x != 0) > 5000, "release must not lock"
+    # 4c. Auto-lock: any other key press (old Enter ID 0x15010052 here) passes through and locks (banner off, look kept)
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010052))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 4 and not recorded_execs, "other key must pass through and not re-apply a recipe"
+    assert sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_A_VA, OSD_SIZE)) if x != 0) == 0, "auto-lock clears the banner"
+    assert sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_B_VA, OSD_SIZE)) if x != 0) == 0
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010092))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 5 and not recorded_execs, "after auto-lock, Right must reach the camera"
+    # 4d. Mode dial: the position event at arm passes; a changed position or 0x15070050 passes and locks
+    def osd_px():
+        return sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_A_VA, OSD_SIZE)) if x != 0)
+    call_thumb(MOD_BASE + on_off, 1)
+    for ev_id in (0x11012002, 0x11012002):
+        mu.mem_write(EV_BUF, struct.pack("<II", 0, ev_id))
+        call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 7 and osd_px() > 5000, "same dial position passes and does not lock"
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x11012001))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 8 and osd_px() == 0, "changed dial position passes and auto-locks"
+    call_thumb(MOD_BASE + on_off, 1)
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15070050))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 9 and osd_px() == 0, "0x15070050 passes and auto-locks"
+    orig_push_calls[:] = orig_push_calls[:3]
+    call_thumb(MOD_BASE + on_off, 1)   # re-arm for the Enter test
+
+    # 5. Send KEY_ENTER_PRESS (A7 III 4.04: 0x15010062) -> locks & clears OSD completely
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010062))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    osd_a_after = sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_A_VA, OSD_SIZE)) if x != 0)
+    osd_b_after = sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_B_VA, OSD_SIZE)) if x != 0)
+    assert osd_a_after == 0 and osd_b_after == 0, "Banner must clear cleanly on lock"
+
+    # 5b. Enter release after lock is swallowed; a later d-pad press passes through (disarmed)
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010061))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 3, "Enter release after lock must be swallowed"
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010092))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 4, "after lock, Right must reach the camera"
+
+    # 6. Re-arm, then the real MENU key (0x15010112) disarms at once and passes through
+    call_thumb(MOD_BASE + on_off, 1)
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010112))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 5, "MENU must pass through"
+    assert sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_A_VA, OSD_SIZE)) if x != 0) == 0
+    recorded_execs.clear()
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010082))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert len(orig_push_calls) == 6 and not recorded_execs, "after MENU disarm, Down must reach the camera"
+
+
+    # K. Banner keeper thread: started by on(), redraws only when the camera painted over the banner.
+    assert kev["clone"], "earlier on() calls spawned keepers"
+    blob = bytes(mu.mem_read(MOD_BASE + csz, 0x1000))
+    st = MOD_BASE + csz + blob.find(struct.pack("<I", 0x524C4142))
+    mu.mem_write(st + 32, struct.pack("<I", 0))   # the previous keeper exited (it never ran here)
+    n0 = len(kev["clone"])
+    call_thumb(MOD_BASE + on_off, 1)
+    assert len(kev["clone"]) == n0 + 1, "on() must spawn the keeper thread"
+    kflags, kstk, kentry = kev["clone"][-1]
+    assert kflags == 0x50F00 and KSTACK < kstk <= KSTACK + 0x10000 and kstk % 8 == 0, kev["clone"][-1]
+    n1 = len(kev["clone"])
+    call_thumb(MOD_BASE + on_off, 1)
+    assert len(kev["clone"]) == n1, "no second keeper while one is running"
+    assert st >= MOD_BASE + csz and struct.unpack("<I", mu.mem_read(st + 32, 4))[0] == 1, "keeper flag set"
+    BX, BY, BW, BH, BORDER = 30, 38, 580, 28, 0xFC2F
+
+    def px(base, x, y):
+        return struct.unpack("<H", mu.mem_read(base + (y * 640 + x) * 2, 2))[0]
+
+    def run_keeper(disarm_after):
+        mu.mem_write(st + 4, struct.pack("<I", 1))      # armed
+        mu.mem_write(st + 32, struct.pack("<I", 1))     # keeper running (as after spawn)
+        kev["sleep"] = 0
+        seen = []
+
+        def on_sleep():
+            seen.append((px(OSD_A_VA, BX, BY), px(OSD_B_VA, BX + BW - 1, BY + BH - 1), px(OSD_A_VA, 300, 50)))
+            if kev["sleep"] >= disarm_after:
+                mu.mem_write(st + 4, struct.pack("<I", 0))
+        kev["on_sleep"] = on_sleep
+        call_thumb(kentry)
+        kev["on_sleep"] = None
+        assert struct.unpack("<I", mu.mem_read(st + 32, 4))[0] == 0, "keeper clears its flag on exit"
+        assert kev["sigmask"][-1] == (0, b"\xff" * 8, 8), "keeper blocks all signals"
+        return seen
+
+    # K1: banner intact -> no redraw (a marker inside the banner survives)
+    mu.mem_write(OSD_A_VA + (50 * 640 + 300) * 2, struct.pack("<H", 0x1234))
+    seen = run_keeper(1)
+    assert seen == [(BORDER, BORDER, 0x1234)], f"intact banner must not be redrawn ({seen})"
+    # K2: camera repaints the top band of both planes -> redrawn before the next sleep
+    for base in (OSD_A_VA, OSD_B_VA):
+        for y in range(BY, BY + BH):
+            mu.mem_write(base + (y * 640 + BX) * 2, b"\x00" * (BW * 2))
+    seen = run_keeper(2)
+    assert len(seen) == 2 and all(s[0] == BORDER and s[1] == BORDER and s[2] != 0x1234 for s in seen), seen
+    # K5: stability pack: the keeper logs nothing per tick (no sampler, no 'sec'), even over 70 ticks
+    log_out.clear()
+    seen = run_keeper(70)
+    assert len(seen) == 70 and not "".join(log_out), "keeper must not log while armed:\n" + "".join(log_out)
+    print("Keeper: no sampler / per-second log lines: OK")
+    # K6: photo planes go through the camera's own views: a moved view is followed, no view = no banner, a view
+    #     that went away between the scan and the draw is never written (msync check)
+    saved_maps = maps_bytes
+    MOVED = 0x51400000
+    mu.mem_map(MOVED, 0x100000)
+    maps_bytes = (f"{MOVED:08x}-{MOVED+OSD_SIZE:08x} rw-s 22a80000 00:05 9 /dev/stream\n").encode()
+    OSD_EXTRA.append(MOVED)
+    a_before = bytes(mu.mem_read(OSD_A_VA, OSD_SIZE))
+    mu.mem_write(st + 32, struct.pack("<I", 0)); log_out.clear()
+    call_thumb(MOD_BASE + on_off, 1)
+    assert px(MOVED, BX, BY) == BORDER and bytes(mu.mem_read(OSD_A_VA, OSD_SIZE)) == a_before, "drawn in the moved view only"
+    OSD_GONE.add(MOVED)
+    mu.mem_write(MOVED + (BY * 640 + BX) * 2, struct.pack("<H", 0x4321))
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010062)); call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010061)); call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert px(MOVED, BX, BY) == 0x4321, "a view that went away is never written"
+    OSD_GONE.discard(MOVED); OSD_EXTRA.remove(MOVED)
+    maps_bytes = b"40000000-40010000 r-xp 00000000 1f:02 77 /usr/lib/libfoo.so\n"
+    a_before, b_before = bytes(mu.mem_read(OSD_A_VA, OSD_SIZE)), bytes(mu.mem_read(OSD_B_VA, OSD_SIZE))
+    mu.mem_write(st + 32, struct.pack("<I", 0)); log_out.clear()
+    call_thumb(MOD_BASE + on_off, 1)
+    assert "osd 00000000" in "".join(log_out).splitlines(), log_out
+    assert (bytes(mu.mem_read(OSD_A_VA, OSD_SIZE)), bytes(mu.mem_read(OSD_B_VA, OSD_SIZE))) == (a_before, b_before), \
+        "no camera plane mapped: no banner anywhere"
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010062)); call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x15010061)); call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    maps_bytes = saved_maps
+    assert devmem_maps == [], "photo mode never maps a plane itself"
+    print("Photo views: moved view followed, no view = no banner, a vanished view never written: OK")
+
+    # G. Picture Effect guard: with a Film Sims 3D look ACTIVE (SHM magic + mode 1), Picture Effect recipes are
+    #    skipped in the direction of travel; without one they are applied. rl_pe tells FS3D whether PE is on.
+    PE_IDX = [i for i in range(77) if i in (0x07, 0x15, 0x2a, 0x32, 0x34, 0x47)]
+    def setidx(i):
+        mu.mem_write(st + 16, struct.pack("<I", i))
+    def press(ev):
+        mu.mem_write(EV_BUF, struct.pack("<II", 0, ev)); call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    def cur():
+        return struct.unpack("<I", mu.mem_read(st + 16, 4))[0]
+    mu.mem_write(st + 32, struct.pack("<I", 0)); call_thumb(MOD_BASE + on_off, 1)
+    fs_maps.clear()
+    # no look: GR Retro (0x32, PE 4) is applied, flag '1'
+    mu.mem_write(FS_SHM_VA, struct.pack("<3I", 0x5A50434C, 1, 0))   # magic, proto, mode BYPASS
+    setidx(0x31); recorded_execs.clear(); pe_writes.clear(); log_out.clear()
+    press(0x15010092)
+    assert cur() == 0x32 and recorded_execs[0] == ("@M00B", 0x5b, {0x2b4: 4}) and pe_writes == ["1"], (cur(), recorded_execs[:1], pe_writes)
+    # look ACTIVE: Right from 0x31 skips 0x32 -> 0x33; 0x33 -> skips 0x34 -> 0x35; Left from 0x35 skips 0x34 -> 0x33
+    mu.mem_write(FS_SHM_VA + 8, struct.pack("<I", 1))
+    for start, ev, want in ((0x31, 0x15010092, 0x33), (0x33, 0x15010092, 0x35), (0x35, 0x150100a2, 0x33),
+                            (0x08, 0x150100a2, 0x06)):
+        setidx(start); recorded_execs.clear(); pe_writes.clear(); log_out.clear()
+        press(ev)
+        assert cur() == want, f"{start:#x} -> {cur():#x}, want {want:#x}"
+        assert recorded_execs[0] == ("@M00B", 0x5b, {0x2b4: 0}) and pe_writes == ["0"], (recorded_execs[:1], pe_writes)
+        assert any(l.startswith("pe_skip") for l in "".join(log_out).splitlines()), log_out
+    # every recipe reachable by Right under a look is PE-free
+    setidx(0)
+    seen = set()
+    for _ in range(80):
+        press(0x15010092); seen.add(cur())
+    assert not (seen & set(PE_IDX)) and len(seen) == 77 - len(PE_IDX), sorted(seen & set(PE_IDX))
+    assert fs_maps == [FS_SHM_PA], f"SHM page mapped once, read-only: {fs_maps}"
+    press(0x15010062); press(0x15010061)
+    mu.mem_write(FS_SHM_VA, bytes(12))
+    print("Picture Effect guard: PE recipes skipped only under an active Film Sims look; rl_pe flag written: OK")
+
+    # R. One colour mod at a time (issue #4, 2026-12-23): an ON while a Film Sims 3D look is live applies nothing, says why,
+    #    takes no key from the camera; the next press ends it without touching a setting. A block left behind by the
+    #    camera's power switch (table A stock again) or a look in BYPASS does not count.
+    GLYPHS = banner_text.glyphs(HERE / "recipe_lab.c")
+
+    def banner():
+        return banner_text.read(lambda x, y: px(OSD_A_VA, x, y) in (0xffff, BORDER), GLYPHS)
+
+    def look(mode, a0):
+        mu.mem_write(FS_SHM_VA, struct.pack("<3I", 0x5A50434C, 1, mode))
+        mu.mem_write(FS_VT_VA + 0x618, struct.pack("<I", a0))
+
+    def fresh_on():
+        mu.mem_write(MOD_BASE + csz, bytes(bss))                          # the loader reloads the mod before on()
+        for x in (recorded_execs, recorded_model_sets, pe_writes, log_out, opened, fs_maps):
+            x.clear()
+        call_thumb(MOD_BASE + on_off, 1)
+
+    def passes(ev):
+        n = len(orig_push_calls)
+        press(ev)
+        return len(orig_push_calls) == n + 1
+    look(1, 0x6486411f)
+    fresh_on()
+    assert recorded_execs == [] and recorded_model_sets == [], f"a recipe under a look: {recorded_execs[:1]}"
+    assert pe_writes == ["r"], f"tells Film Sims 3D that it only has its hook in: {pe_writes}"
+    assert banner() == "[RECIPE LAB] OFF - FILM SIMS 3D ON", banner()
+    assert {f for _, f in opened} == {0x101000} and set(fs_maps) == {FS_SHM_PA, FS_VT_PA}, "read-only"
+    assert passes(0x15010102) and struct.unpack("<I", mu.mem_read(EV_BUF + 4, 4))[0] == 0x15010112 and banner(), "menu closes"
+    assert passes(0x15010092) and osd_px() == 0, "the first key goes to the camera and clears the banner"
+    assert all(passes(e) for e in (0x15010062, 0x15010061, 0x15010072, 0x15010082, 0x150100a2)), "no key captured"
+    call_thumb(MOD_BASE + off_off, 0)
+    assert recorded_execs == [] and recorded_model_sets == [], "OFF after a refusal puts nothing back"
+    for mode, a0 in ((1, 0x63b0d455), (0, 0x6486411f)):
+        look(mode, a0)
+        fresh_on()
+        assert len(recorded_execs) == 3 and banner() == "< [FUJI SIM] CLASSIC CHROME (12/77) >", banner()
+        recorded_execs.clear()
+        call_thumb(MOD_BASE + off_off, 0)
+        assert recorded_execs[0] == ("@M00B", 0x5b, {0x2b4: 0}) and len(recorded_execs) == 3, "OFF = factory recipe, as before"
+    print("Film Sims 3D look live: no recipe, no setting touched, banner names the mod, keys stay with the camera: OK")
+
+    LOADER.append(CoreSim(mu, LR_SENT, STACK_TOP - 0x100, "Recipe Lab", MOD_BASE, csz, bss, on_off, off_off, flags))
+    core = LOADER[0]
+    shown = [core.state()]
+    for live in (1, 1, 0, 0):
+        look(live, 0x6486411f if live else 0x63b0d455)
+        if mu.mem_read(core.REC + 0x8d, 1)[0]:
+            core.toggle()
+        else:
+            mu.mem_write(MOD_BASE + csz, bytes(bss))
+            core.enable()
+        shown.append(core.state())
+    assert shown == ["", "ERR", "", "Active", ""], shown
+    LOADER.clear()
+    print("MODS page with the real core.bin (under a look, then without): " + " | ".join(x or "-" for x in shown))
+    look(0, 0x63b0d455)
+    mu.mem_write(FS_SHM_VA, bytes(12))
+    fresh_on(); press(0x15010062); press(0x15010061)
+    # K4: idle auto-lock: ~10 s (200 keeper ticks) without a d-pad press locks; a d-pad press resets the count
+    mu.mem_write(st + 40, struct.pack("<I", 150))
+    mu.mem_write(EV_BUF, struct.pack("<II", 0, 0x150100a2))
+    mu.mem_write(st + 4, struct.pack("<I", 1))
+    call_thumb(MOD_BASE + handler_off, 0xdeadbeef, EV_BUF, 1)
+    assert struct.unpack("<I", mu.mem_read(st + 40, 4))[0] == 0, "Left press resets the idle count"
+    mu.mem_write(st + 40, struct.pack("<I", 197))
+    seen = run_keeper(10)
+    assert len(seen) == 3, f"keeper locks on the 200th tick ({len(seen)} sleeps)"
+    assert struct.unpack("<I", mu.mem_read(st + 4, 4))[0] == 0, "idle auto-lock disarms"
+    assert sum(1 for x in struct.unpack(f"<{OSD_SIZE//2}H", mu.mem_read(OSD_A_VA, OSD_SIZE)) if x != 0) == 0, "idle auto-lock clears the banner"
+    print("Auto-lock (other key press, 10 s idle): OK")
+    # K3: off() with the keeper gone returns at once and clears the banner
+    recorded_execs.clear(); recorded_model_sets.clear()
+    call_thumb(MOD_BASE + off_off, 0)
+    assert recorded_execs == [("@M00B", 0x5b, {0x2b4: 0}),
+                              ("@M00B", 0x26, {0x17f: 1, 0x182: 0, 0x185: 0, 0x188: 0}),
+                              ("@M00B", 0x12, {0x136: 1, 0x139: 0, 0x13c: 0})], f"OFF restores FACTORY (ST): {recorded_execs}"
+    assert recorded_model_sets == [(0x27, 1)], "OFF sets DRO Auto"
+    print("OFF restores the factory look (Standard 0/0/0, AWB, PE off, DRO Auto): OK")
+    assert px(OSD_A_VA, BX, BY) == 0 and px(OSD_B_VA, BX, BY) == 0, "off() clears the banner"
+    print("Banner keeper: spawn, no-op when intact, redraw after repaint, exit on disarm: OK")
+
+    # M. Movie mode: im.elf drops the photo planes and maps one 640x480x2 plane from /dev/mem at PA 0xfe33a000
+    #    (camera 2026-12-08). ON must draw the banner there only; a read-only map of it must not be used.
+    global_maps = maps_bytes
+    OSD_EXTRA.append(MOVIE_VA)
+    photo_before = (bytes(mu.mem_read(OSD_A_VA, OSD_SIZE)), bytes(mu.mem_read(OSD_B_VA, OSD_SIZE)))
+    # The camera's own map of the movie plane lives at its own VA (CAM_MOVIE_VA); our own map (the fake mmap
+    # returns MOVIE_VA) shows up as a second line once made, as in /proc/self/maps on the camera.
+    CAM_MOVIE_VA = 0x5a000000
+    def movie_maps(perms):
+        own = f"{MOVIE_VA:08x}-{MOVIE_VA+OSD_SIZE:08x} rw-s fe33a000 00:0f 0 /dev/mem\n" if perms == "rw-s" else ""
+        return (own + f"{CAM_MOVIE_VA:08x}-{CAM_MOVIE_VA+OSD_SIZE:08x} {perms} fe33a000 00:0f 0 /dev/mem\n"
+                "0b9fe000-0b9ff000 rw-s f340f000 00:0f 0 /dev/mem\n"
+                "51200000-51300000 rw-s 3c000000 00:05 9 /dev/stream\n").encode()
+    # M1: read-only movie map -> not used (fallback to the photo PAs, as before)
+    maps_bytes = movie_maps("r--s")
+    mu.mem_write(st + 32, struct.pack("<I", 0)); log_out.clear()
+    call_thumb(MOD_BASE + on_off, 1)
+    assert not any(l.startswith("osd_movie") for l in "".join(log_out).splitlines()), "r--s movie map must not be used"
+    assert bytes(mu.mem_read(MOVIE_VA, OSD_SIZE)) == b"\x00" * OSD_SIZE, "nothing drawn into a read-only map"
+    mu.mem_write(st + 4, struct.pack("<I", 0)); mu.mem_write(st + 32, struct.pack("<I", 0))
+    call_thumb(MOD_BASE + off_off, 0)
+    mu.mem_write(OSD_A_VA, photo_before[0]); mu.mem_write(OSD_B_VA, photo_before[1])
+    # M2: writable movie map -> banner drawn there and only there
+    maps_bytes = movie_maps("rw-s")
+    mu.mem_write(st + 32, struct.pack("<I", 0)); log_out.clear()
+    call_thumb(MOD_BASE + on_off, 1)
+    lines = "".join(log_out).splitlines()
+    assert "osd_movie fe33a000" in lines, lines
+    assert f"osd {MOVIE_VA:08x}" in lines and "osd_pa fe33a000" in lines, f"movie plane via own map: {lines}"
+    def mpx(x, y):
+        return struct.unpack("<H", mu.mem_read(MOVIE_VA + (y * 640 + x) * 2, 2))[0]
+    assert mpx(BX, BY) == BORDER and mpx(BX + BW - 1, BY + BH - 1) == BORDER, "banner in the movie plane"
+    assert (bytes(mu.mem_read(OSD_A_VA, OSD_SIZE)), bytes(mu.mem_read(OSD_B_VA, OSD_SIZE))) == photo_before, \
+        "photo planes untouched in movie mode"
+    # keeper keeps it: camera repaint of the movie plane -> redrawn
+    mu.mem_write(MOVIE_VA + (BY * 640 + BX) * 2, b"\x00" * (BW * 2))
+    seen = run_keeper(1)
+    assert mpx(BX, BY) == BORDER, "keeper redraws the banner in the movie plane"
+    # OFF (armed) clears it
+    mu.mem_write(st + 4, struct.pack("<I", 1)); mu.mem_write(st + 32, struct.pack("<I", 0))
+    call_thumb(MOD_BASE + off_off, 0)
+    assert bytes(mu.mem_read(MOVIE_VA, OSD_SIZE)) == b"\x00" * OSD_SIZE, "off() clears the movie-plane banner"
+    # M3 (camera 2026-12-16/17): after a movie session our own map of the movie plane stays listed. An ON in photo
+    #     must draw into the camera's photo views, never into the hidden movie plane; the keeper never re-scans
+    #     (a re-scan while the dial turned restarted the camera on 2026-12-17).
+    mu.mem_write(OSD_A_VA, b"\x00" * OSD_SIZE); mu.mem_write(OSD_B_VA, b"\x00" * OSD_SIZE)
+    maps_bytes = global_maps + f"{MOVIE_VA:08x}-{MOVIE_VA+OSD_SIZE:08x} rw-s fe33a000 00:0f 0 /dev/mem\n".encode()
+    mu.mem_write(st + 32, struct.pack("<I", 0)); log_out.clear()
+    call_thumb(MOD_BASE + on_off, 1)
+    assert px(OSD_A_VA, BX, BY) == BORDER and px(OSD_B_VA, BX, BY) == BORDER, "ON in photo: banner in the photo views"
+    assert bytes(mu.mem_read(MOVIE_VA, OSD_SIZE)) == b"\x00" * OSD_SIZE, "nothing in the hidden movie plane"
+    maps_bytes = movie_maps("rw-s")                  # even if the camera switched now, the keeper keeps its target
+    run_keeper(25)
+    assert bytes(mu.mem_read(MOVIE_VA, OSD_SIZE)) == b"\x00" * OSD_SIZE, "keeper never re-targets on its own"
+    mu.mem_write(st + 4, struct.pack("<I", 1)); mu.mem_write(st + 32, struct.pack("<I", 0))
+    maps_bytes = global_maps
+    call_thumb(MOD_BASE + off_off, 0)
+    print("ON in photo after a movie session: photo views, own movie map ignored, no keeper re-scan: OK")
+    # G. GPU postRender movie-mode banner (zero blink, zero /dev/mem writes, chained with existing callback)
+    mu.mem_write(LIVE_OBJ_BASE + 0x5e1426, bytes.fromhex("90f83132b0b5054600af9bb1d0f82c32"))
+    prev_cb = LIVE_OBJ_BASE + 0x60d100
+    mu.mem_write(prev_cb, b"\x70\x47")  # bx lr
+    prev_hits = []
+    mu.hook_add(UC_HOOK_CODE, lambda uc, a, s, u: prev_hits.append(a), begin=prev_cb, end=prev_cb + 1)
+    mu.mem_write(GFXENG_VA + 0x22c, struct.pack("<I", prev_cb | 1))
+    mu.mem_write(GFXENG_VA + 0x231, b"\x01")
+    mu.mem_write(CANVAS_VA + 0x404, b"\x00")
+    mu.mem_write(MOVIE_VA, b"\x00" * OSD_SIZE)
+    maps_bytes = movie_maps("rw-s")
+    mu.mem_write(st + 32, struct.pack("<I", 0))
+    call_thumb(MOD_BASE + on_off, 1)
+    assert bytes(mu.mem_read(MOVIE_VA, OSD_SIZE)) == b"\x00" * OSD_SIZE, "movie GPU mode must NOT write /dev/mem"
+    cb_reg = struct.unpack("<I", mu.mem_read(GFXENG_VA + 0x22c, 4))[0]
+    # Since 2026-12-18 the shared hub page (cinema_pr_hub.h, "PRH1") is registered, this mod is its slot 1
+    hub = struct.unpack("<4I", mu.mem_read(cb_reg & ~0xfff, 16))
+    assert cb_reg & 0xfff == 0x41 and hub[0] == 0x31485250 and hub[1] == prev_cb | 1, f"hub not registered: {cb_reg:#x}"
+    assert MOD_BASE <= (hub[3] & ~1) < MOD_BASE + csz and mu.mem_read(GFXENG_VA + 0x231, 1)[0] == 1
+    gpu_events.clear(); prev_hits.clear()
+    call_thumb(cb_reg)
+    assert len(prev_hits) == 1, "must chain to previous postRender callback"
+    assert gpu_events[0] == ("scissor", 0, 0, 640, 480) and gpu_events[1] == ("begin", 0) and gpu_events[-1] == ("end",)
+    rects = [e for e in gpu_events if e[0] == "rect"]
+    assert rects[0] == ("rect", (0x11, 0x11, 0x22, 0xcc), (30, 38, 580, 28))
+    assert rects[1] == ("rect", (0xff, 0xcc, 0x22, 0xff), (30, 38, 580, 1))
+    assert len(rects) > 50, f"expected banner bg + gold border + 2x text spans, got {len(rects)}"
+    mu.mem_write(st + 32, struct.pack("<I", 0))
+    call_thumb(MOD_BASE + off_off, 0)
+    assert struct.unpack("<I", mu.mem_read(GFXENG_VA + 0x22c, 4))[0] == cb_reg, "OFF keeps callback linked (no blx 0 race)"
+    assert mu.mem_read((cb_reg & ~0xfff) + 12, 4) == bytes(4), "OFF clears this mod's hub slot"
+    gpu_events.clear(); prev_hits.clear()
+    call_thumb(cb_reg)
+    assert len(prev_hits) == 1 and gpu_events == [], "OFF pass-through forwards to prev_cb and draws nothing"
+    print("Movie-mode GPU postRender banner: zero /dev/mem writes, chained callback, bg+gold border+text: OK")
+
+    # L. The lock with the GPU banner, where no keeper thread runs (2026-12-24): the 10 s, and nothing left on the screen
+    def draw():
+        gpu_events.clear()
+        call_thumb(cb_reg)
+        return [e for e in gpu_events if e[0] == "rect"]
+    cam = types.SimpleNamespace(on=lambda: call_thumb(MOD_BASE + on_off, 1), off=lambda: call_thumb(MOD_BASE + off_off, 0),
+                                key=passes, draw=draw, screen=screen, look=lambda: len(recorded_execs),
+                                log=lambda: "".join(log_out), clock=CLOCK)
+    refuse, mend = lambda: look(1, 0x6486411f), lambda: look(0, 0x63b0d455)
+    log_out.clear(); kev["clone"].clear()
+    banner_lock.check_idle_lock(cam, refuse, mend)
+    assert kev["clone"] == [], "without a thread"
+    print("GPU banner: locks after 10 s without a d-pad press, at a frame or at the next event: OK")
+    banner_lock.check_clean_screen(cam, refuse, mend)
+    assert "paint_fp" not in cam.log(), cam.log()
+    screen.known(False)                                   # not the 4.04 bytes: logged, the count is never written
+    fresh_on()
+    assert "paint_fp" in cam.log() and len(draw()) > 50 and not passes(0x15010062) and draw() == [] and screen.count() == 0
+    cam.off()
+    assert screen.count() == 0
+    print("GPU banner: one full repaint by Sony after the lock, no piece of it left: OK")
+
+    OSD_EXTRA.remove(MOVIE_VA)
+    maps_bytes = global_maps
+    print("Movie mode: banner in the camera's /dev/mem plane (PA 0xfe33a000), not in a read-only map: OK")
+    print("\nALL UNICORN TESTS PASSED! RecipeLab.mod verified end-to-end.")
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,37 @@
+
+Less noise from 40 photos, DSC02001 to DSC02040
+   Looking for the sharpest photo: photo 1 of 12
+   Looking for the sharpest photo: photo 12 of 12
+   Lining up: photo 1 of 39
+   Lining up: photo 21 of 39, about 15 s left
+   Lining up: photo 39 of 39, about 5 s left
+   Adding up: photo 1 of 39
+   Adding up: photo 13 of 39, about 35 s left
+   Adding up: photo 26 of 39, about 20 s left
+   Adding up: photo 38 of 39, about 5 s left
+   Adding up: photo 39 of 39, about 5 s left
+   Working out detail: part 1 of 8
+   Working out detail: part 5 of 8, about 15 s left
+   Working out detail: part 8 of 8, about 5 s left
+   Saving ...
+   Noise is about 6.3 times lower than in one photo; what moves was taken from DSC02021.dng.
+   Done in 1 min 55 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst40/stacked/DSC02001_clean.tif
+           and DSC02001_clean.jpg in the same folder.
+      117.26 real       298.46 user        56.78 sys
+          1460862976  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            12817053  page reclaims
+                  22  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                3543  voluntary context switches
+              671261  involuntary context switches
+       2930800644101  instructions retired
+        894804827138  cycles elapsed
+          1356056352  peak memory footprint

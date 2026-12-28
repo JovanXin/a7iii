@@ -1,0 +1,30 @@
+
+HDR from 9 photos, DSC00001 to DSC00009
+   Reading: photo 1 of 9
+   Reading: photo 9 of 9
+   Merging: photo 1 of 9
+   Merging: photo 9 of 9, about 5 s left
+   Making the finished picture ...
+   Saving ...
+   The photos span 8.0 stops of exposure; what moves was taken from DSC00007.dng.
+   The _32bit file holds all the light for your own editing (Lightroom, Photoshop); it looks dark or pale until you edit it.
+   Done in 23 s: /Users/jovanxin/a7iii-lab/stack/syn/full/bracket/stacked/DSC00001_hdr.tif
+           and DSC00001_hdr.jpg, DSC00001_hdr_32bit.tif in the same folder.
+       24.32 real        41.41 user        13.32 sys
+          1651245056  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             4217716  page reclaims
+               17667  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                1599  voluntary context switches
+              114707  involuntary context switches
+        568857295130  instructions retired
+        163637324235  cycles elapsed
+          1648937000  peak memory footprint

@@ -1,0 +1,22 @@
+{
+ "ok": true,
+ "tests": {
+  "CinemaHUD": {
+   "state": "works",
+   "note": "",
+   "when": "2026-12-25T12:44:33-07:00"
+  },
+  "Face120p": {
+   "state": "partly",
+   "note": "The frame came only after changing the Record Setting",
+   "when": "2026-12-25T12:44:33-07:00"
+  }
+ },
+ "camera": {
+  "last_load": {
+   "when": "2026-12-25T00:35:47-07:00",
+   "pack": "v2",
+   "state": "INSTALLED"
+  }
+ }
+}

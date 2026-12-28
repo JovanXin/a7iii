@@ -1,0 +1,2485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A7 Monitor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="A7 Monitor">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c0c0c">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#0c0c0c;--s1:#151515;--s2:#242424;--ln:#262626;--tx:#dedede;--t2:#919191;--ac:#f0c33c;--red:#e8352e;
+ --st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:#000;color:var(--tx);
+ font:400 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation}
+button,input,select{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0}
+button{cursor:pointer;touch-action:manipulation}
+:focus{outline:none}
+:focus-visible{outline:1px solid var(--ac);outline-offset:-3px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;display:block}
+
+/* upright: picture on top, everything for the thumb below it */
+#app{position:absolute;inset:0;display:grid;background:var(--bg);padding:var(--st) var(--sr) 0 var(--sl);
+ grid:"info" auto "stage" minmax(0,1fr) "quick" auto "draw" auto "strip" auto "acts" auto/minmax(0,1fr)}
+#info{grid-area:info;display:flex;align-items:center;gap:12px;height:28px;padding:0 10px;color:var(--t2);font-size:11.5px;white-space:nowrap;overflow:hidden}
+#info b{font-weight:400;color:var(--tx)}
+#info i{font-style:normal;flex:none}
+#info .cut{flex:0 1 auto;min-width:76px;overflow:hidden;text-overflow:ellipsis}
+#info i:empty{display:none}
+#info .gap{flex:1 0 0;display:block!important}
+#info .wide{display:none}
+#info .warn{color:var(--red)}
+#info .acc{color:var(--ac)}
+#stage{grid-area:stage;position:relative;overflow:hidden;background:#000;touch-action:none}
+#stage>canvas:not(.flt){position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#quick{grid-area:quick;display:flex;background:var(--bg)}
+#quick button{flex:1 1 0;min-width:0;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--t2);font-size:10.5px;line-height:1.1;text-align:center}
+#quick .on{color:var(--ac)}
+#draw{grid-area:draw;background:var(--s1);z-index:5}
+#strip{grid-area:strip;display:flex;overflow-x:auto;overflow-y:hidden;background:var(--bg);border-top:1px solid var(--ln);scrollbar-width:none;touch-action:pan-x}
+#strip::-webkit-scrollbar,.wheel::-webkit-scrollbar{display:none}
+#strip button{flex:1 0 auto;min-width:56px;height:54px;padding:2px 7px 0;border-top:2px solid transparent;text-align:center;white-space:nowrap}
+#strip span{display:block;color:var(--t2);font-size:10.5px;line-height:15px}
+#strip b{display:block;font-size:17px;line-height:23px;font-weight:300}
+#strip .open{border-color:var(--ac)}
+#strip .pend b{color:var(--ac)}
+#strip .lock b{color:#6f6f6f}
+#strip svg{display:inline;width:9px;height:9px;stroke-width:2.6;margin-left:4px;vertical-align:-.5px}
+#acts{grid-area:acts;display:flex;align-items:center;justify-content:space-evenly;min-height:92px;padding:4px 8px max(6px,var(--sb));background:var(--bg);border-top:1px solid var(--ln)}
+#acts:empty{display:none}
+.act{width:64px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--t2);font-size:10.5px;touch-action:none}
+.act i{width:36px;height:36px;border:1.4px solid #6a6a6a;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--tx)}
+.act.held{color:var(--ac)}
+.act.held i{border-color:var(--ac);color:var(--ac)}
+#rec{width:96px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:var(--t2)}
+#rec i{width:58px;height:58px;border:2px solid #cfcfcf;border-radius:50%;display:grid;place-items:center}
+#rec i::after{content:"";width:46px;height:46px;border-radius:23px;background:var(--red)}
+#rec.on i::after{width:24px;height:24px;border-radius:3px}
+#rec.on{color:var(--tx)}
+#rec.wait i{border-color:#6a6a6a;border-style:dashed}
+#rec.wait{color:var(--ac)}
+#panel{grid-area:panel;display:none;flex-direction:column;min-height:0;background:var(--s1)}
+#app.pan #panel{display:flex}
+#app.pan{grid:"info" auto "stage" minmax(0,1fr) "panel" minmax(0,1fr) "acts" auto/minmax(0,1fr)}
+#app.pan #quick,#app.pan #strip,#app.pan #draw{display:none}
+#app.noinfo #info{display:none}
+
+/* sideways: tools left, record right */
+@media (min-aspect-ratio:1/1){
+ #app{grid:"quick info acts" auto "quick stage acts" minmax(0,1fr) "quick strip acts" auto/auto minmax(0,1fr) auto}
+ #info{height:22px;font-size:11px}
+ #quick{flex-direction:column;justify-content:center;width:58px;padding-bottom:var(--sb)}
+ #quick button{flex:0 1 54px;min-height:44px;height:auto;width:58px}
+ #draw{grid-area:stage;align-self:end}
+ #draw.two{display:flex}
+ #draw.two .vals{flex:1 1 36%;min-width:0}
+ #draw.two .vals .st{display:none}
+ #draw.two .near{flex:1 1 64%;border:0;border-left:1px solid var(--ln)}
+ #draw.two .near button{height:60px}
+ #strip{padding-bottom:max(0px,calc(var(--sb) - 10px))}
+ #strip button{height:46px}
+ #strip span{line-height:14px}
+ #strip b{line-height:21px;font-size:16px}
+ #acts{flex-direction:column;justify-content:center;gap:10px;min-height:0;width:84px;padding:0 0 var(--sb);border-top:0}
+ #rec{width:84px}
+ #app.pan{grid:"info panel acts" auto "stage panel acts" minmax(0,1fr) "strip panel acts" auto/minmax(0,1fr) min(336px,46vw) auto}
+ #app.pan #strip{display:flex}
+}
+@media (min-width:1000px) and (min-height:560px){
+ #app,#app.pan{grid:"quick info panel acts" auto "quick stage panel acts" minmax(0,1fr) "quick strip panel acts" auto/auto minmax(0,1fr) auto auto}
+ #app.pan #quick{display:flex}
+ #app.pan #panel{width:376px}
+ #tabs .x{flex-basis:36px}
+ #info{height:32px;font-size:12.5px;gap:18px;padding:0 14px}
+ #info .wide{display:block}
+ #quick,#quick button{width:80px}
+ #quick button{flex-basis:66px;font-size:11.5px;gap:5px}
+ #strip button{height:62px}
+ #strip span{font-size:11.5px;line-height:18px}
+ #strip b{font-size:21px;line-height:28px}
+ #acts{width:112px;gap:22px}
+ #rec{width:112px;height:104px;font-size:15px}
+ #rec i{width:72px;height:72px}
+ #rec i::after{width:58px;height:58px;border-radius:29px}
+ .act i{width:44px;height:44px}
+}
+#app.clean{padding:0;grid:"stage" minmax(0,1fr)/minmax(0,1fr)}
+#app.clean>:not(#stage){display:none!important}
+
+/* on the picture */
+.flt{position:absolute;touch-action:none;cursor:grab}
+canvas.flt{background:#0b0b0b}
+#leg{display:grid;gap:0 12px;padding:5px 8px;font-size:10.5px;line-height:15px;background:#0b0b0b;color:#c4c4c4;white-space:nowrap}
+#leg.dock{grid-template-columns:1fr 1fr}
+#leg span{display:flex;align-items:center;gap:6px}
+#leg i{width:9px;height:9px;flex:none}
+#leg em{font-style:normal;color:var(--t2);margin-left:auto;padding-left:8px}
+#frame{position:absolute;box-shadow:inset 0 0 0 3px var(--red);pointer-events:none}
+#frame b{position:absolute;right:3px;top:3px;padding:1px 6px;background:var(--red);color:#fff;font-weight:500;font-size:13px}
+#split{position:absolute;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none}
+#split::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:#fff}
+#split::after{content:"";position:absolute;left:14px;top:50%;width:16px;height:34px;margin-top:-17px;background:#fff}
+#zoom{position:absolute;padding:3px 8px;background:#0b0b0b;font-size:12px;pointer-events:none}
+#zoom b{font-weight:500;color:var(--ac);margin-right:8px}
+.spot{position:absolute;width:0;height:0}
+.spot::before{content:"";position:absolute;left:-9px;top:-9px;width:18px;height:18px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none}
+.spot button{position:absolute;left:0;bottom:16px;transform:translateX(-50%);padding:3px 9px;background:#0b0b0b;white-space:nowrap;font-size:13px;line-height:20px}
+.spot button::after{content:"";position:absolute;inset:-9px -4px}
+.spot.low button{bottom:auto;top:16px}
+.spot.lift button{bottom:64px}
+.spot.lift.low button{top:64px}
+.spot em{font-style:normal;color:var(--t2);margin-left:8px}
+.spot.pin button{border-bottom:2px solid var(--ac);padding-bottom:1px}
+.fm{position:absolute;width:52px;height:52px;margin:-26px;border:1.5px solid #fff;pointer-events:none;opacity:.55}
+.fm.ok{opacity:1}
+#msg{position:absolute;left:0;right:0;padding:0 24px;text-align:center;transform:translateY(-50%);pointer-events:none}
+#msg b{display:block;font-size:18px;font-weight:300;color:#fff}
+#msg p{color:#b4b4b4;max-width:420px;margin:4px auto 0}
+#stage.old>canvas,#stage.old>#leg{opacity:.28}
+#stage.old>#marks,#stage.old>#split{display:none}
+/* at the lower edge: messages, the photo set that runs, the last seconds */
+#low{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:6}
+/* what the autofocus of the camera says, big enough to be seen from behind the camera */
+#afs{position:absolute;transform:translateX(-50%);padding:5px 14px;font-size:15px;font-weight:600;white-space:nowrap;pointer-events:none;background:#3bd15a;color:#06210d}
+#afs.search{background:#0b0b0b;color:#8be59d;box-shadow:inset 0 0 0 1.5px #3bd15a}
+#afs.fail{background:var(--red);color:#fff}
+#toast{margin-bottom:10px;max-width:92%;padding:9px 14px;background:#ececec;color:#111;width:max-content}
+#run,#rep{align-self:stretch;position:relative;display:flex;align-items:center;gap:2px;min-height:44px;padding-left:12px;background:#0b0b0b;pointer-events:auto}
+#run .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b4b4b4}
+.t b{font-weight:500;color:var(--tx);margin-right:8px}
+#run button,#rep button{height:44px;padding:0 12px;background:var(--s2);white-space:nowrap}
+#rep input{flex:1}
+#rep output{width:76px;text-align:right;padding-right:10px;white-space:nowrap}
+.bar{position:absolute;left:0;right:0;top:0;height:2px;background:#333;overflow:hidden}
+.bar::after{content:"";display:block;height:100%;width:var(--p);background:var(--ac)}
+.bar.q::after{width:30%;animation:go 1.4s ease-in-out infinite alternate}
+@keyframes go{to{margin-left:70%}}
+/* a place that is watched: focus meter, trigger */
+.bx{position:absolute;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);touch-action:none;cursor:move}
+.bx::before{content:"";position:absolute;right:-16px;bottom:-16px;width:36px;height:36px}
+.bx::after{content:"";position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.bx div{position:absolute;transform:translateX(-50%);padding:2px 9px 5px;background:#0b0b0b;white-space:nowrap;font-size:13px;line-height:20px;min-width:112px;text-align:center}
+.bx b{font-weight:500}
+.bx em{font-style:normal;color:var(--t2);margin-left:8px}
+.bx i{display:block;height:3px;background:#3a3a3a}
+.bx i::after{content:"";display:block;height:3px;width:var(--p);background:#d9d9d9}
+.bx.hit{border-color:var(--ac)}
+.bx.hit i::after{background:var(--ac)}
+/* what the autofocus of the camera says */
+.dot::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-.5px;background:#3bd15a}
+.dot.search::before{background:none;box-shadow:inset 0 0 0 1.5px #3bd15a;animation:bl .8s steps(2,jump-none) infinite}
+@keyframes bl{to{opacity:.25}}
+#af.ok i,#stage[data-af=ok] .fm{border-color:#3bd15a}
+#af.fail,#af.fail i,#info .no{color:var(--red)}
+#af.fail i,#stage[data-af=fail] .fm{border-color:var(--red)}
+
+/* value wheel */
+.vals{display:flex;height:60px}
+.vals .st{width:48px;flex:none;font-size:22px;font-weight:300;color:var(--t2)}
+.wheel{flex:1;min-width:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x;position:relative}
+.wheel button{flex:0 0 78px;scroll-snap-align:center;color:#7b7b7b;font-size:16px;font-weight:300;white-space:nowrap;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+.wheel button.on{color:var(--tx);font-size:21px}
+.wheel button.pend{color:var(--ac)}
+.wheel small{display:block;font-size:10.5px;color:var(--t2);font-weight:400}
+.wheel::before,.wheel::after{content:"";flex:0 0 calc(50% - 39px)}
+.box{position:relative;flex:1;min-width:0;display:flex}
+.box::after{content:"";position:absolute;left:50%;top:0;width:2px;height:7px;margin-left:-1px;background:var(--ac)}
+.one{flex:1;display:grid;place-items:center;font-size:21px;font-weight:300}
+.one.pend{color:var(--ac)}
+.near{display:flex;align-items:center;border-top:1px solid var(--ln);color:var(--t2);font-size:12px}
+.near span{width:44px;text-align:center}
+.near button{flex:1;height:48px;font-size:19px;letter-spacing:-1px;color:var(--tx)}
+.near button:active,.st:active,.big:active{background:var(--s2)}
+
+/* tools and settings */
+#tabs{display:flex;flex:none;border-bottom:1px solid var(--ln)}
+#tabs div{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+#tabs div::-webkit-scrollbar{display:none}
+#tabs button{flex:1 0 auto;height:44px;padding:0 4px;color:var(--t2);font-size:12px}
+#tabs .on{color:var(--tx);box-shadow:inset 0 -2px 0 var(--ac)}
+#tabs .x{flex:0 0 44px;font-size:20px;font-weight:300}
+#rows{flex:1;min-height:0;overflow-y:auto;padding:2px 14px 18px;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:44px;padding:3px 0;border-bottom:1px solid var(--ln)}
+.row>span:first-child{flex:1 0 auto;color:var(--t2)}
+.row input[type=range]{flex:1 1 110px;min-width:90px}
+.row output{width:48px;text-align:right}
+.sw{display:flex;width:100%;align-items:center;justify-content:space-between;min-height:46px;border-bottom:1px solid var(--ln);text-align:left}
+.sw i{width:40px;height:22px;border-radius:11px;background:#3a3a3a;position:relative;flex:none}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:8px;background:#cfcfcf}
+.sw.on i{background:var(--ac)}
+.sw.on i::after{left:21px;background:#111}
+.sub{padding-left:14px}
+.seg{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0}
+.seg button{min-width:44px;height:44px;padding:0 10px;background:var(--s2);flex:1 0 auto}
+.seg button:nth-last-child(n+4)~button{max-width:50%}
+.seg .on{background:#d9d9d9;color:#111}
+.seg .c{flex:0 0 44px;position:relative}
+.seg .c::after{content:"";position:absolute;inset:12px;background:var(--c)}
+.seg .c.on{background:none;box-shadow:inset 0 0 0 2px #d9d9d9}
+.big{display:block;width:100%;min-height:46px;margin:8px 0 0;padding:6px 12px;background:var(--s2);text-align:left}
+.big small{display:block;color:var(--t2);font-size:11.5px}
+.big.go{background:#d9d9d9;color:#111;text-align:center}
+.big:disabled{opacity:.4}
+.lut{display:flex;border-bottom:1px solid var(--ln)}
+.lut button{min-height:44px;flex:1;min-width:0;text-align:left;color:var(--t2);overflow:hidden;text-overflow:ellipsis}
+.lut .on{color:var(--ac)}
+.lut .del{flex:0 0 44px;text-align:center;font-size:18px;font-weight:300}
+.note{color:var(--t2);padding:9px 0;font-size:12px}
+/* photo sets */
+.md{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 0;border-top:1px solid var(--ln);text-align:left}
+.md span{flex:1;min-width:0}
+.md small{display:block;color:var(--t2);font-size:12px}
+.md::after{content:"+";width:14px;text-align:center;color:var(--t2);font-size:19px;font-weight:300}
+.md.on::after{content:"\2013"}
+.md img{width:84px;height:56px;object-fit:cover;background:#000;flex:none}
+.in{padding:0 0 14px}
+.in .seg{margin-top:8px}
+.job{position:relative;background:var(--s2);padding:12px;margin:10px 0}
+.job p{color:#b4b4b4}
+.job .seg{margin:10px 0 0}
+.job .seg button{background:#3a3a3a}
+h2{font-size:13px;font-weight:500;padding:20px 0 8px}
+select{height:44px;background:var(--s2);padding:0 8px;flex:1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:#555}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-10px;border-radius:50%;background:#d9d9d9}
+input[type=range]::-moz-range-track{height:2px;background:#555}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#d9d9d9}
+
+/* first connection, PIN, still, keys */
+#gate,#sheet{position:absolute;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
+ padding:max(20px,var(--st)) max(24px,var(--sr)) max(20px,var(--sb)) max(24px,var(--sl))}
+#gate h1{font-size:23px;font-weight:300;line-height:1.25}
+#gate p{max-width:380px;color:#b4b4b4}
+#gate form{display:flex;gap:8px}
+#pin{width:150px;height:50px;background:var(--s2);text-align:center;font-size:24px;font-weight:300;letter-spacing:4px;-webkit-user-select:text;user-select:text}
+#gate button,#sheet .b{min-height:46px;padding:0 18px;background:var(--s2);color:var(--tx);display:inline-flex;align-items:center;text-decoration:none}
+#gate .go{background:#d9d9d9;color:#111}
+#gate button:disabled{opacity:.4}
+#gate .bad{color:var(--ac)}
+#sheet img,#sheet video{max-width:100%;max-height:62%;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#sheet dl{display:grid;grid-template-columns:repeat(2,auto auto);gap:5px 18px;text-align:left}
+/* a finished picture, large */
+#sheet.wide{padding:0 0 max(8px,var(--sb));gap:8px}
+#sheet.wide p{padding:0 14px}
+.vw{position:relative;flex:1 1 0;min-height:0;align-self:stretch;overflow:hidden;background:#000;touch-action:none;cursor:grab}
+#sheet .vw>*{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;pointer-events:none}
+#sheet dt{color:var(--ac);text-align:right}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="info"></div>
+ <div id="stage">
+  <canvas id="cv"></canvas><canvas id="ov"></canvas>
+  <div id="frame" hidden><b></b></div>
+  <div id="split" hidden></div>
+  <canvas class="flt" hidden></canvas><canvas class="flt" hidden></canvas><div id="leg" class="flt" hidden></div>
+  <div id="marks"></div>
+  <div id="zoom" hidden></div>
+  <div id="afs" role="status" hidden></div>
+  <div id="msg" hidden><b></b><p></p></div>
+  <div id="low"><div id="toast" role="status" hidden></div><div id="run" hidden></div><div id="rep" hidden></div></div>
+ </div>
+ <div id="draw" hidden></div>
+ <div id="quick"></div>
+ <div id="strip"></div>
+ <div id="acts"></div>
+ <div id="panel"></div>
+</div>
+<div id="gate">
+ <h1></h1><p class="t"></p>
+ <form hidden><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="8" aria-label="PIN"><button class="go">Open</button></form>
+ <p class="bad"></p>
+ <div class="btns"><button id="again">Try now</button><button id="try">Try without a camera</button></div>
+</div>
+<div id="sheet" hidden></div>
+<input type="file" id="file" multiple hidden>
+<input type="file" id="pho" accept="image/*" hidden>
+<script>
+'use strict';
+// A7 Monitor: field monitor and remote control for a camera that speaks LINK.md, version 1.
+// One file, nothing from outside. pack.py makes the small copy for the camera.
+
+// ---------- 1. Small helpers and settings ----------
+const $=s=>document.querySelector(s),now=()=>performance.now(),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const txt=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+p+'"/></svg>';
+const query=new URLSearchParams(location.search);
+const store={
+ get(k){try{return JSON.parse(localStorage.getItem('a7mon.'+k))}catch(e){return null}},
+ set(k,v){try{localStorage.setItem('a7mon.'+k,JSON.stringify(v))}catch(e){}}
+};
+const DEF={
+ fc:0,fcs:'auto',leg:1,               // false colour, its scale, legend
+ zeb:0,z1:1,z1v:94,z2:0,z2v:41,       // zebra: everything from z1v up, band around z2v
+ pk:0,pkc:0,pks:5,pkb:0,              // focus peaking: colour, sensitivity, picture under it (0 colour, 1 grey, 2 none)
+ lut:0,ln:'auto',ls:100,split:0,sx:.5,llv:0,aft:0, // LUT, which, strength, before/after, its levels, tools measure after it
+ sc:['wave'],wrgb:0,hrgb:0,vz:1,big:0,dock:1,pos:[2,3,1], // scopes, corners: 0 1 above, 2 3 below
+ gd:0,third:1,cross:0,safe:0,asp:0,dark:60,sq:1,mir:0,ud:0,whole:0, // framing
+ info:1,lv:0,ang:0,tf:1,quick:['fc','pk','lut','wave'],tab:0,
+ fx:0,fxn:16,fxg:3,gh:0,ghs:50,       // effect on the live picture: pictures, stops brighter, kind of ghost, its strength
+ afb:1,sh:1,face:0,fm:0,fme:0,fmb:[.5,.5,.13,.2],// faces; focus meter, follows the eye, its box (centre and size in parts of the JPEG)
+ trw:0,trd:'photo',trs:5,trp:1,trb:[.5,.5,.4,.4], // trigger: waits for, does, sensitivity, pause, box
+ tape:1,mode:'',lab:{}                // the last seconds; photo sets: the one that is open, chosen options
+};
+const S=Object.assign(JSON.parse(JSON.stringify(DEF)),store.get('set'));
+let saveT=0;
+const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>store.set('set',S),300)};
+const upright=()=>innerWidth<innerHeight;
+const form=o=>({method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')});
+
+// ---------- 2. Light and code values ----------
+// x is the level as on a monitor: IRE / 100. A 10 bit code value is 64 + 876 x.
+const cv=x=>64+876*x,ire=c=>(c-64)/876,lg=Math.log10;
+const CURVE={
+ // Sony, "Technical Summary for S-Gamut3.Cine/S-Log3"; 0.18 = middle grey
+ slog3:{name:'S-Log3',xy:[.766,.275,.225,.8,.089,-.087],clip:.935,top:.945,
+  enc:r=>ire(r>=.01125?420+lg((r+.01)/.19)*261.5:r*76.2102946929/.01125+95),
+  dec:x=>{const c=cv(x);return c>=171.2102946929?10**((c-420)/261.5)*.19-.01:(c-95)*.01125/76.2102946929}},
+ // Sony, "S-Log2 Technical Paper"
+ slog2:{name:'S-Log2',xy:[.73,.28,.14,.855,.1,-.05],clip:.985,top:1,
+  enc:r=>{const l=r/.9*155/219;return l>=0?.432699*lg(l+.037584)+.646596:l*5+.030001222851889303},
+  dec:x=>(x>=.030001222851889303?10**((x-.646596)/.432699)-.037584:(x-.030001222851889303)/5)*.9*219/155},
+ // ITU-R BT.2100; 1.0 = reference white at 75 %
+ hlg:{name:'HLG',xy:[.708,.292,.17,.797,.131,.046],clip:.985,top:1,
+  enc:r=>{const e=Math.max(0,r*.264964);return e<=1/12?Math.sqrt(3*e):.17883277*Math.log(12*e-.28466892)+.55991073},
+  dec:x=>(x<=.5?x*x/3:(Math.exp((x-.55991073)/.17883277)+.28466892)/12)/.264964}
+};
+// 3x3 matrices, row by row; from the colour corners to Rec.709
+const inv=([a,b,c,d,e,f,g,h,i])=>{const A=e*i-f*h,B=f*g-d*i,C=d*h-e*g,D=a*A+b*B+c*C;return[A,c*h-b*i,b*f-c*e,B,a*i-c*g,c*d-a*f,C,b*g-a*h,a*e-b*d].map(v=>v/D)};
+const mv=(m,r,g,b)=>[m[0]*r+m[1]*g+m[2]*b,m[3]*r+m[4]*g+m[5]*b,m[6]*r+m[7]*g+m[8]*b];
+const mm=(a,b)=>a.map((_,i)=>{const r=i-i%3,c=i%3;return a[r]*b[c]+a[r+1]*b[c+3]+a[r+2]*b[c+6]});
+const toXYZ=([p,q,r,s,t,u])=>{const m=[p/q,r/s,t/u,1,1,1,(1-p-q)/q,(1-r-s)/s,(1-t-u)/u],w=mv(inv(m),.3127/.329,1,.3583/.329);return m.map((v,i)=>v*w[i%3])};
+const to709=xy=>mm(inv(toXYZ([.64,.33,.3,.6,.15,.06])),toXYZ(xy));
+// Rec.709 as it is up to 35 % reflectance, above that a soft shoulder that reaches 100 % at the brightest value of the curve
+const shoulder=max=>{const a=.35,b=1-a,u=(max-a)/b;let k=4;for(let i=0;i<40;i++)k=Math.log(1+k*u);
+ return l=>{if(l>a)l=a+b*Math.log(1+k*(l-a)/b)/k;return l<.018?4.5*l:1.099*l**.45-.099}};
+const stops=(k,x)=>{const r=CURVE[k].dec(x);return r>0?Math.log2(r/.18):-99};
+
+// False colour: rows of [from, colour, words]; without a colour the picture stays grey
+const BLACK='#6a3aa8',DEEP='#2f62d9',GREY='#35a853',SKIN='#f08fb4',WHITE='#a5e4ea',LAST='#f4dc3c',CLIP='#e8352e';
+function bands(k){
+ if(k=='slog3'||k=='slog2'){
+  const c=CURVE[k],s=n=>c.enc(.18*2**n);
+  return[[-1,BLACK,'black'],[s(-6),DEEP,'deep shadow'],[s(-4)],[s(-.3),GREY,'middle grey'],[s(.3)],[s(.75),SKIN,'skin, 1 stop up'],[s(1.25)],[s(2.1),WHITE,'white paper'],[s(2.55)],[s(5),LAST,'last stop'],[c.clip,CLIP,'clipped']];
+ }
+ const h=k=='hlg';
+ return[[-1,BLACK,'black'],[.03,DEEP,'deep shadow'],[h?.08:.1],[h?.35:.38,GREY,'middle grey'],[h?.41:.45],[.55,SKIN,'skin, light side'],[.65],...(h?[[.72,WHITE,'white paper'],[.78]]:[]),[.92,LAST,'nearly clipped'],[.985,CLIP,'clipped']];
+}
+const scaleNow=()=>S.fcs!='auto'?S.fcs:st&&CURVE[st.log]&&!(S.aft&&lutNow())?st.log:'ire';
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
+
+// ---------- 3. LUTs ----------
+// {id,name,n1,d1,n3,d3,lo,hi}: d1 = 1024 x RGB, d3 = n3^3 x RGB with red counting fastest
+const BUILT=[['slog3','S-Log3 to Rec.709'],['slog2','S-Log2 to Rec.709'],['hlg','HLG preview']],made={};
+let luts=[];   // the imported ones
+function builtin(k){
+ if(made[k])return made[k];
+ const c=CURVE[k],m=to709(c.xy),f=shoulder(c.dec(c.top)),n=33,d=new Float32Array(n*n*n*3),l=[];let i=0;
+ for(let j=0;j<n;j++)l.push(c.dec(j/(n-1)));
+ for(let b=0;b<n;b++)for(let g=0;g<n;g++)for(let r=0;r<n;r++)for(const v of mv(m,l[r],l[g],l[b]))d[i++]=clamp(f(v),0,1);
+ return made[k]={id:k,n3:n,d3:d,n1:0,lo:[0,0,0],hi:[1,1,1]};
+}
+function parseCube(text,name){
+ const v=[],l={name,n1:0,n3:0,lo:[0,0,0],hi:[1,1,1]};let r1,r3;
+ for(let s of text.replace(/^\ufeff/,'').split(/\r\n|\r|\n/)){
+  s=s.trim();
+  if(/^TITLE/i.test(s)||!s||s[0]=='#')continue;
+  const w=s.replace(/#.*/,'').trim().split(/\s+/),k=w[0].toUpperCase(),n=w.slice(1).map(Number);
+  if(k=='LUT_1D_SIZE')l.n1=n[0];
+  else if(k=='LUT_3D_SIZE')l.n3=n[0];
+  else if(k=='DOMAIN_MIN')l.lo=n.slice(0,3);
+  else if(k=='DOMAIN_MAX')l.hi=n.slice(0,3);
+  else if(k=='LUT_1D_INPUT_RANGE')r1=n;
+  else if(k=='LUT_3D_INPUT_RANGE')r3=n;
+  else if(/^[-+.\d]/.test(k)){const q=w.map(Number);if(q.length<3||q.some(isNaN))throw'a line is not three numbers';v.push(q[0],q[1],q[2])}
+ }
+ const r=r1||r3;
+ if(r){l.lo=[r[0],r[0],r[0]];l.hi=[r[1],r[1],r[1]]}
+ if(!l.n1&&!l.n3)throw'this is not a .cube LUT';
+ if(l.n3>65)throw'the 3D table is larger than 65';
+ if(l.n1>65536||l.n1==1||l.n3==1)throw'the table size makes no sense';
+ if(v.length!=3*(l.n1+l.n3**3))throw'some lines are missing or too many';
+ if(l.n1){   // any 1D length becomes 1024 steps
+  l.d1=new Float32Array(3072);
+  for(let i=0;i<1024;i++)for(let c=0;c<3;c++){const p=i/1023*(l.n1-1),a=Math.min(p|0,l.n1-2);l.d1[i*3+c]=v[a*3+c]+(v[a*3+3+c]-v[a*3+c])*(p-a)}
+ }
+ if(l.n3)l.d3=Float32Array.from(v.slice(l.n1*3));
+ return l;
+}
+// which LUT is on, or null
+function lutNow(){
+ if(!S.lut)return null;
+ const k=S.ln=='auto'?st&&st.log:S.ln;
+ return CURVE[k]?builtin(k):luts.find(l=>l.id==k)||null;
+}
+// levels: [factor, offset]; "data" means the file holds 10 bit code values from 0 to 1023
+const PICLV=()=>S.lv?[1023/876,-64/876]:[1,0],LUTLV=l=>S.llv&&!made[l.id]?[876/1023,64/1023]:[1,0];
+// the same LUT without the GPU, for scopes and spot meter; changes the bytes in place
+function lutPixels(l,d){
+ const n=l.n3,D=l.d3,[a,b]=LUTLV(l),s=S.ls/100,q=[0,0,0],lo=l.lo,hi=l.hi;
+ for(let i=0;i<d.length;i+=4){
+  for(let c=0;c<3;c++){let v=clamp((d[i+c]/255*a+b-lo[c])/(hi[c]-lo[c]),0,1);if(l.n1)v=clamp(l.d1[(v*1023+.5|0)*3+c],0,1);q[c]=v}
+  if(n){
+   const r=q[0]*(n-1),g=q[1]*(n-1),u=q[2]*(n-1),R=Math.min(r|0,n-2),G=Math.min(g|0,n-2),B=Math.min(u|0,n-2),x=r-R,y=g-G,z=u-B,o=(B*n*n+G*n+R)*3,N=n*3,M=N*n;
+   for(let c=0;c<3;c++){
+    const p=o+c,e=D[p]+(D[p+3]-D[p])*x,f=D[p+N]+(D[p+N+3]-D[p+N])*x,g2=D[p+M]+(D[p+M+3]-D[p+M])*x,h=D[p+M+N]+(D[p+M+N+3]-D[p+M+N])*x,k=e+(f-e)*y;
+    q[c]=k+(g2+(h-g2)*y-k)*z;
+   }
+  }
+  for(let c=0;c<3;c++)d[i+c]+=(q[c]*255-d[i+c])*s;
+ }
+}
+// imported LUTs stay in this browser
+const db=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('a7mon',1);o.onupgradeneeded=()=>o.result.createObjectStore('luts',{keyPath:'id'});o.onerror=no;
+ o.onsuccess=()=>{const t=o.result.transaction('luts',mode),r=f(t.objectStore('luts'));t.oncomplete=()=>{ok(r.result);o.result.close()};t.onerror=no}});
+const loadLuts=()=>db('readonly',s=>s.getAll()).then(l=>{luts=l;changed()},()=>{});
+async function importLuts(files){
+ for(const f of files){
+  try{
+   const l=parseCube(await f.text(),f.name.replace(/\.cube$/i,''));
+   l.id='c'+Date.now()+Math.random().toString(36).slice(2,6);luts.push(l);S.ln=l.id;S.lut=1;
+   db('readwrite',s=>s.put(l)).catch(()=>toast('This browser keeps "'+l.name+'" only until the page is closed'));
+  }catch(e){toast(f.name+': '+(typeof e=='string'?e:'cannot be read'))}
+ }
+ changed();
+}
+
+// ---------- 4. The picture, drawn by the GPU ----------
+const FRAG=`precision highp float;
+uniform sampler2D t,e,l3,l1;
+uniform vec4 R,A,lim,F[12],Z,K,O,lv;
+uniform vec3 N,lo,hi;
+uniform vec2 sz,G;
+vec3 T(vec2 p){return texture2D(e,clamp(p,lim.xy,lim.zw)).rgb;}   // e = with effect, t = what the camera sent, for the exposure tools
+float Y(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+// Catmull-Rom enlarging in five reads keeps the picture crisp
+vec3 sharp(vec2 u){
+ vec2 p=u*sz-.5,f=fract(p),i=floor(p)+.5,a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),c=f*(.5+f*(2.-1.5*f)),d=f*f*(-.5+.5*f),m=b+c,q=(i+c/m)/sz,n=(i-1.)/sz,x=(i+2.)/sz;
+ vec4 r=vec4(T(q),1)*m.x*m.y+vec4(T(vec2(q.x,n.y)),1)*m.x*a.y+vec4(T(vec2(n.x,q.y)),1)*a.x*m.y+vec4(T(vec2(x.x,q.y)),1)*d.x*m.y+vec4(T(vec2(q.x,x.y)),1)*m.x*d.y;
+ return clamp(r.rgb/r.a,0.,1.);
+}
+// N: table size, tiles in a row, rows of tiles
+vec3 cube(vec3 c){
+ c=clamp((c*lv.z+lv.w-lo)/(hi-lo),0.,1.);
+ if(G.x>0.){vec3 i=(c*1023.+.5)/1024.;c=vec3(texture2D(l1,vec2(i.r,.5)).r,texture2D(l1,vec2(i.g,.5)).g,texture2D(l1,vec2(i.b,.5)).b);}
+ if(N.x>0.){
+  float b=c.b*(N.x-1.),z=min(floor(b),N.x-2.);vec2 q=c.rg*(N.x-1.)+.5,s=N.x*N.yz;
+  c=mix(texture2D(l3,(q+N.x*vec2(mod(z,N.y),floor((z+.5)/N.y)))/s).rgb,texture2D(l3,(q+N.x*vec2(mod(z+1.,N.y),floor((z+1.5)/N.y)))/s).rgb,b-z);
+ }
+ return c;
+}
+#define H(v) abs(k-Y(T(u+v))-Y(T(u-v)))
+void main(){
+ vec2 p=(gl_FragCoord.xy-R.xy)/R.zw,d=1./sz;
+ gl_FragColor=vec4(0,0,0,1);
+ if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)return;
+ vec2 u=A.xy+p*A.zw;
+ vec3 b=texture2D(t,clamp(u,lim.xy,lim.zw)).rgb,c=sharp(u),m=b*lv.x+lv.y,o=c;
+ float s=G.y*step(O.z,p.x);
+ if(s>0.)o=mix(c,cube(c*lv.x+lv.y),s);
+ if(O.y>0.)m=mix(m,cube(m),G.y);
+ float y=Y(m);
+ if(O.x>0.){o=vec3(y);for(int i=0;i<12;i++)if(y>=F[i].x)o=F[i].y<0.?vec3(y):F[i].yzw;}
+ float q=gl_FragCoord.x/Z.z,w=gl_FragCoord.y/Z.z;
+ if((y>=Z.x&&fract(q+w)<.4)||(abs(y-Z.y)<=.05&&fract(q-w)<.4))o=vec3(step(y,.5));
+ if(K.w>0.){
+  float k=2.*Y(T(u)),n=max(max(H(vec2(d.x,0)),H(vec2(0,d.y))),max(H(d),H(vec2(d.x,-d.y))));
+  if(O.w>0.)o=O.w>1.?vec3(0):vec3(Y(o));
+  o=mix(o,K.rgb,smoothstep(K.w,K.w*1.7,n));
+ }
+ gl_FragColor=vec4(o,1);
+}`;
+const PEAK=['#ff2a2a','#ffe11a','#22e83c','#ffffff','#2f8bff'];
+let gl,prog,loc={},texLut,texPic,cvs=$('#cv'),flat;   // flat = 2D canvas, when there is no WebGL
+function build(vs,fs){
+ const p=gl.createProgram();
+ for(const[k,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(k);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.warn(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+ gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);p.u={};
+ return gl.getProgramParameter(p,gl.LINK_STATUS)?p:null;
+}
+function glInit(){
+ const o={alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance'};
+ gl=query.has('2d')?null:cvs.getContext('webgl2',o)||cvs.getContext('webgl',o);
+ if(gl){
+  prog=build('attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}',FRAG);loc={};texLut=null;
+  if(prog){
+   gl.useProgram(prog);
+   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+   ['t','l3','l1','e'].forEach((n,i)=>{gl.activeTexture(gl.TEXTURE0+i);const x=newTex();if(!i)texPic=x;gl.uniform1i(gl.getUniformLocation(prog,n),i);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)});
+   fxInit();
+   if(pic)putPic();
+   return;
+  }
+  gl=null;
+  const n=cvs.cloneNode();cvs.replaceWith(n);cvs=n;
+ }
+ flat=cvs.getContext('2d',{alpha:false});
+}
+function newTex(){
+ const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);
+ for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ return x;
+}
+const putPic=()=>{gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pic.img)};
+const u=(n,...v)=>{if(!(n in loc))loc[n]=gl.getUniformLocation(prog,n);gl['uniform'+v.length+'f'](loc[n],...v)};
+function putLut(l){
+ if(l===texLut)return;
+ texLut=l;
+ if(l.n3){   // the slices of the 3D table lie side by side as tiles
+  const n=l.n3,c=l.c=Math.ceil(Math.sqrt(n)),r=l.r=Math.ceil(n/c),w=c*n,p=new Uint8ClampedArray(w*r*n*4);let i=0;
+  for(let b=0;b<n;b++)for(let g=0;g<n;g++){let o=(((b/c|0)*n+g)*w+b%c*n)*4;for(let x=0;x<n;x++,o+=4,i+=3){p[o]=l.d3[i]*255;p[o+1]=l.d3[i+1]*255;p[o+2]=l.d3[i+2]*255;p[o+3]=255}}
+  gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,r*n,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(p.buffer));
+ }
+ if(l.n1){
+  const p=new Uint8ClampedArray(4096);for(let i=0;i<1024;i++)for(let c=0;c<4;c++)p[i*4+c]=c<3?l.d1[i*3+c]*255:255;
+  gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(p.buffer));
+ }
+}
+// part of the JPEG that is shown, in its dots: the recorded part, or everything
+function crop(all=S.whole){
+ const a=st&&st.area,z=st&&st.size;
+ if(all||!a||!z||!(a[2]>0&&a[3]>0&&z[0]>0))return[0,0,pw,ph];
+ const x=pw/z[0],y=ph/z[1];
+ return[a[0]*x,a[1]*y,a[2]*x,a[3]*y];
+}
+// draws the picture; box = [left, top edge, width, height downwards] in the way the shader counts, dot = canvas dots per screen point
+function paint(box,dot,tools,withLut){
+ const[x,y,w,h]=crop(),fx=!S.mir!=!S.ud,fy=S.ud,l=withLut?lutNow():null,k=scaleNow();
+ u('R',...box);u('sz',pw,ph);
+ u('A',(fx?x+w:x)/pw,(fy?y+h:y)/ph,(fx?-w:w)/pw,(fy?-h:h)/ph);
+ u('lim',(x+.5)/pw,(y+.5)/ph,(x+w-.5)/pw,(y+h-.5)/ph);
+ u('lv',...PICLV(),...(l?LUTLV(l):[1,0]));
+ u('G',l&&l.n1?1:0,l?S.ls/100:0);
+ if(l){putLut(l);u('N',l.n3,l.c||1,l.r||1);u('lo',...l.lo);u('hi',...l.hi)}else u('N',0,1,1);
+ u('O',tools&&S.fc?1:0,l&&S.aft?1:0,tools&&S.split?S.sx:-1,tools?S.pkb:0);
+ u('Z',tools&&S.zeb&&S.z1?S.z1v/100-.001:9,tools&&S.zeb&&S.z2?S.z2v/100:9,9*dot,0);
+ u('K',...rgb(PEAK[S.pkc]),tools&&S.pk?.26*.74**S.pks*(CURVE[st&&st.log]?.6:1):0);
+ if(tools&&S.fc){
+  const f=new Float32Array(48).fill(9);bands(k).forEach((b,i)=>f.set([b[0],...(b[1]?rgb(b[1]):[-1,0,0])],i*4));
+  if(!('F'in loc))loc.F=gl.getUniformLocation(prog,'F');gl.uniform4fv(loc.F,f);
+ }
+ gl.drawArrays(gl.TRIANGLES,0,3);
+}
+// the whole picture in w x h dots, read back from the GPU: for stills and for the tests
+function grab(w,h,tools,withLut){
+ fxRun(0);
+ const f=gl.createFramebuffer(),d=new Uint8Array(w*h*4);
+ gl.activeTexture(gl.TEXTURE7);const x=newTex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,x,0);
+ gl.viewport(0,0,w,h);gl.disable(gl.SCISSOR_TEST);paint([0,0,w,h],w/900,tools,withLut);
+ gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,d);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);gl.deleteTexture(x);dirty();
+ return new ImageData(new Uint8ClampedArray(d.buffer),w,h);
+}
+
+// ---------- 4b. Effects: several live pictures become one ----------
+// One at a time, in the size of the JPEG, as half-float numbers on the GPU (WebGL 2). The result goes to texture unit 3, where LUT,
+// peaking and stills take it from; exposure tools and scopes keep looking at the camera's own picture. M chooses what a pass does.
+const FXS=['long','trail','night','stack','ghost'],FX=`precision highp float;
+precision highp sampler2DArray;
+uniform sampler2D t,g,q;
+uniform sampler2DArray b;
+uniform float w[9],L,s,m;
+uniform vec4 B;
+in vec2 v;
+out vec4 o;
+#define A(x,y) dot(texture(g,v+vec2(x,y)/vec2(textureSize(g,0))).rgb,vec3(.2126,.7152,.0722))
+void main(){
+ vec3 c=texture(t,v).rgb;
+ o=vec4(c,1);
+#if M==1
+ o.rgb=L>0.?exp(c*L):pow(c,vec3(2.2));
+#elif M==2
+ vec3 a=vec3(0);
+ for(int k=0;k<9;k++)if(w[k]>0.)a+=texelFetch(b,ivec3(gl_FragCoord.xy,k),0).rgb*w[k];
+ a=L>0.?log(max(a,1.))/L:pow(a,vec3(1./2.2));
+ if(s>0.){a=(clamp(a,0.,1.)*1023.+.5)/1024.;a=vec3(texture(g,vec2(a.r,.5)).r,texture(g,vec2(a.g,.5)).r,texture(g,vec2(a.b,.5)).r);}
+ o.rgb=a;
+#elif M==3
+ float k=4.*A(0,0);
+ o=vec4(max(0.,abs(k-A(1,0)-A(-1,0)-A(0,1)-A(0,-1))+abs(k-A(2,0)-A(-2,0)-A(0,2)-A(0,-2))-.05));
+#elif M==4
+ vec4 p=texelFetch(g,ivec2(gl_FragCoord.xy),0);
+ float a=0.,f=1.;
+ for(int k=2;k<7;k++){a+=textureLod(q,v,float(k)).r*f;f*=.6;}
+ f=s>0.?1.:smoothstep(1.04,1.2,(a+1e-4)/(p.a+1e-4));
+ o=vec4(mix(p.rgb,c,f),mix(p.a,a,f));
+#elif M==5
+ vec4 h=texture(g,v);
+ vec2 z=(v-B.xy)/B.zw;
+ if(m>2.5){if(z.x>=0.&&z.x<.3333&&z.y>=0.&&z.y<=1.)o.rgb=z.x>.331?vec3(1):mix(c,texture(g,v+vec2(B.z*.6667,0)).rgb,s);}
+ else if(m>1.5)o.rgb=mix(c,vec3(1,.8,.25),smoothstep(.07,.18,length(vec2(A(1.5,0)-A(-1.5,0),A(0,1.5)-A(0,-1.5)))*(L>0.?2.:1.))*s*h.a);
+ else if(m>.5)o.rgb=mix(c,abs(c-h.rgb)*4.*s,h.a);
+ else o.rgb=mix(c,h.rgb,s*h.a);
+#endif
+}`;
+let fxOk=0,fxp=[],fbo=null,fx=null,G=[null,null];   // G: ghosts, the own one and the one of a photo set
+const tie=(i,x,k=gl.TEXTURE_2D)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(k,x)};
+// a picture of half-float numbers
+function newPic(w,h,levels=1){gl.activeTexture(gl.TEXTURE7);const x=newTex();gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGBA16F,w,h);if(levels>1)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return x}
+const into=(x,layer)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);if(layer==null)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,x,0);else gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,x,0,layer)};
+function fxInit(){
+ fxOk=0;fxp=[];fx=null;G=[null,null];
+ if(!window.WebGL2RenderingContext||!(gl instanceof WebGL2RenderingContext)||!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float')))return;
+ fbo=gl.createFramebuffer();const x=newPic(4,4);into(x);
+ fxOk=gl.checkFramebufferStatus(gl.FRAMEBUFFER)==gl.FRAMEBUFFER_COMPLETE;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteTexture(x);
+}
+function pass(m,x,o={},layer){
+ const p=fxp[m]=fxp[m]||build('#version 300 es\nin vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0,1);}','#version 300 es\n#define M '+m+'\n'+FX);
+ if(!p){fxOk=0;return}
+ gl.useProgram(p);
+ for(const[k,v]of Object.entries({t:0,g:4,q:5,b:6,...o})){
+  if(!(k in p.u))p.u[k]=gl.getUniformLocation(p,k);
+  const l=p.u[k];if(l)/[tgqb]/.test(k)?gl.uniform1i(l,v):k=='w'?gl.uniform1fv(l,v):k=='B'?gl.uniform4fv(l,v):gl.uniform1f(l,v);
+ }
+ into(x,layer);gl.viewport(0,0,pw,ph);gl.drawArrays(gl.TRIANGLES,0,3);
+}
+const mixing=(how,f)=>{gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.blendEquation(how);f();gl.disable(gl.BLEND)};
+// Light adds up in linear light, not in code values. Averages of c^2.2, or for the log curves of 10^(c / their slope), are the same as averages of light.
+const logK=()=>{const a={slog3:261.5/876,slog2:.432699}[st&&st.log];return a?Math.LN10/(S.lv?a*876/1023:a):0};
+// night view: what every level becomes, in 1024 steps
+function brighter(){
+ const c=CURVE[st&&st.log],[a,b]=PICLV(),k=2**S.fxg;
+ return Float32Array.from({length:1024},(_,i)=>{const x=i/1023;if(c)return clamp((c.enc(Math.min(c.dec(x*a+b)*k,c.dec(c.top)))-b)/a,0,1);const y=x**2.2*k;return(y<.4?y:1-.6*Math.exp((.4-y)/.6))**(1/2.2)});
+}
+// the last photo of a set lies over the new one, if the set wants it
+const setGhost=()=>{const m=G[1]&&runMode();return m&&lab.run.phase!='merge'?m.ghost:''};
+const fxKind=()=>rep?0:setGhost()?'ghost':S.fx=='ghost'&&!G[0]?0:S.fx;
+function fxDrop(){if(fx)for(const x of[fx.o,fx.o2,fx.q,fx.a,fx.tab])if(x)gl.deleteTexture(x);fx=null}
+function fxRun(fresh){
+ let k=fxOk&&!gl.isContextLost()&&fxKind(),out=texPic;
+ if(!k)fxDrop();
+ else{
+  const L=logK(),N=k=='long'?S.fxn:8,B=Math.min(N,8),z=N/B,id=[k,pw,ph,N,L].join(),mean=k=='long'||k=='night';
+  // another size, another curve or a gap of more than 1.5 s: start again
+  if(!fx||fx.id!=id||fx.again||mean&&pic.at-fx.at>1500){
+   fxDrop();fresh=1;fx={k,id,n:0,c:0,cnt:Array(9).fill(0),since:now(),o:newPic(pw,ph)};
+   if(k=='stack'){fx.o2=newPic(pw,ph);fx.q=newPic(pw,ph,7)}
+   if(mean){
+    fx.a=gl.createTexture();tie(6,fx.a,gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA16F,pw,ph,B+1);
+   }
+  }
+  if(fresh){fx.n++;fx.at=pic.at}
+  gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);tie(0,texPic);
+  if(mean){
+   // sums of z pictures in a ring of B + 1 layers; the oldest layer fades out while the newest one fills, so N pictures count at any time
+   if(fresh){
+    if(fx.cnt[fx.c]>=z){fx.c=(fx.c+1)%(B+1);fx.cnt[fx.c]=0}
+    into(fx.a,fx.c);if(!fx.cnt[fx.c]++)gl.clear(gl.COLOR_BUFFER_BIT);
+    mixing(gl.FUNC_ADD,()=>pass(1,fx.a,{L},fx.c));
+   }
+   const w=new Float32Array(9);let sum=0;
+   for(let a=0;a<=B;a++){const i=(fx.c-a+B+1)%(B+1);w[i]=fx.cnt[i]?a<B?1:1-fx.cnt[fx.c]/z:0;sum+=w[i]*fx.cnt[i]}
+   if(k=='night'){
+    const j=[S.fxg,st&&st.log,S.lv].join();
+    if(fx.j!=j){fx.j=j;gl.activeTexture(gl.TEXTURE4);if(!fx.tab)fx.tab=newTex();tie(4,fx.tab);gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,1024,1,0,gl.RED,gl.FLOAT,brighter())}
+    tie(4,fx.tab);
+   }
+   tie(6,fx.a,gl.TEXTURE_2D_ARRAY);pass(2,fx.o,{w:w.map(x=>x/sum),L,s:k=='night'?1:0});
+  }else if(k=='trail'){
+   if(fresh){into(fx.o);if(fx.n==1)gl.clear(gl.COLOR_BUFFER_BIT);mixing(gl.MAX,()=>pass(0,fx.o))}
+  }else if(k=='stack'){
+   if(fresh){tie(4,texPic);pass(3,fx.q);tie(5,fx.q);gl.generateMipmap(gl.TEXTURE_2D);tie(4,fx.o);pass(4,fx.o2,{s:fx.n==1?1:0});[fx.o,fx.o2]=[fx.o2,fx.o]}
+  }else{
+   const c=crop(0),e=setGhost();
+   tie(4,G[e?1:0].x);pass(5,fx.o,{L,m:e?e=='side'?3:0:S.gh,s:e?.5:S.ghs/100,B:[c[0]/pw,c[1]/ph,c[2]/pw,c[3]/ph]});
+  }
+  if(fxOk)out=fx.o;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(prog);
+ }
+ tie(3,out);
+}
+// holds the live picture, or the given one, as a ghost
+function keepGhost(i,src,photo){
+ if(!fxOk||!src&&!pic)return;
+ gl.activeTexture(gl.TEXTURE4);if(!G[i])G[i]={x:newTex()};tie(4,G[i].x);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src||pic.img);G[i].photo=photo;dirty();
+}
+// a photo from this device: 3:2 like the JPEG of the camera fills it, any other shape goes into the recorded part
+async function ghostPhoto(f){
+ try{
+  const i=await decode(f),c=mk('canvas'),z=crop(0),a=i.width/i.height,[x,y,w,h]=Math.abs(a*ph/pw-1)<.03?[0,0,pw,ph]:z,k=Math.min(w/i.width,h/i.height);
+  c.width=pw;c.height=ph;c.getContext('2d').drawImage(i,x+(w-i.width*k)/2,y+(h-i.height*k)/2,i.width*k,i.height*k);
+  keepGhost(0,c,1);S.fx='ghost';changed();
+ }catch(e){toast('This picture cannot be read')}
+}
+
+// ---------- 5. Where everything lies on the stage ----------
+const stage=$('#stage'),app=$('#app'),ov=$('#ov'),flt=[...document.querySelectorAll('.flt')],leg=$('#leg');
+let pic=null,next=null,pw=1024,ph=680,V={x:0,y:0,w:1,h:1},F=V,zoom={z:1,x:.5,y:.5},dot=1,clean=0;
+const aspect=()=>{const c=crop();return c[2]/c[3]*S.sq};
+// the picture on the stage, with the loupe; also keeps the loupe inside the picture
+function rect(){
+ const w=F.w*zoom.z,h=F.h*zoom.z,cx=V.x+V.w/2,cy=V.y+V.h/2,
+ x=w<=V.w+1?cx-w/2:clamp(cx-zoom.x*w,V.x+V.w-w,V.x),y=h<=V.h+1?(upright()&&!clean?V.y:cy-h/2):clamp(cy-zoom.y*h,V.y+V.h-h,V.y);
+ zoom.x=(cx-x)/w;zoom.y=(cy-y)/h;
+ return{x,y,w,h};
+}
+const seen=r=>{const x=Math.max(r.x,V.x),y=Math.max(r.y,V.y);return{x,y,w:Math.min(r.x+r.w,V.x+V.w)-x,h:Math.min(r.y+r.h,V.y+V.h)-y}};
+const put=(e,x,y,w,h)=>{const s=e.style;s.left=x+'px';s.top=y+'px';if(w!=null)s.width=w+'px';if(h!=null)s.height=h+'px'};
+function layout(){
+ const W=stage.clientWidth,Z=stage.clientHeight,low=$('#low'),lift=!$('#draw').hidden&&!upright()?$('#draw').offsetHeight:0;
+ if(!W||!Z)return;
+ low.style.bottom=lift+'px';
+ const H=Z-$('#run').offsetHeight-$('#rep').offsetHeight;
+ dot=clamp(Math.min(devicePixelRatio||1,Math.sqrt(4.6e6/(W*Z))),1,3);
+ for(const c of[cvs,ov]){const w=Math.round(W*dot),h=Math.round(Z*dot);if(c.width!=w||c.height!=h){c.width=w;c.height=h}}
+ const A=aspect(),scopes=clean||!pic?[]:S.sc,legend=!clean&&S.fc&&S.leg&&gl&&pic;
+ const list=[...scopes.map((k,i)=>flt[i]),...(legend?[leg]:[])];
+ flt.forEach(e=>e.hidden=!list.includes(e));
+ // on a large screen the picture gives up a little of its height, so that the scopes below it can be read
+ let h=Math.min(H,W/A);const need=S.dock&&list.length&&H>480?clamp(H*(S.big?.34:.2),130,S.big?340:190):0;
+ if(H-h<need&&W-h*A<190)h=Math.max(H-need,h*(S.big?.72:.88));
+ const w=h*A;
+ const below=S.dock&&list.length&&H-h>=80,beside=!below&&S.dock&&list.length&&W-w>=190;
+ V=below?{x:0,y:0,w:W,h}:beside?{x:0,y:0,w:w,h:H}:{x:0,y:0,w:W,h:H};
+ F={x:V.x+(V.w-w)/2,y:upright()&&!clean?0:V.y+(V.h-h)/2,w,h};
+ leg.classList.toggle('dock',!!below);
+ if(legend)legendRows();
+ leg.style.width='';
+ if(below){
+  let y=h+6,free=H-y,n=scopes.length;
+  if(legend){put(leg,0,y,W);const q=leg.offsetHeight+6;if(upright()){y+=q;free-=q}else{leg.style.width='190px';leg.classList.remove('dock');put(leg,W-190,y)}}
+  const wide=legend&&!upright()?W-198:W,stack=n>1&&free>250&&wide<700,ew=stack?wide:(wide-6*(n-1))/Math.max(1,n),eh=Math.min(stack?(free-6)/2:free,ew*(S.big?1:.76));
+  scopes.forEach((k,i)=>put(flt[i],stack?0:i*(ew+6),stack?y+i*(eh+6):y,ew,Math.max(eh,40)));
+ }else if(beside){
+  let y=0;const x=w+6,ew=Math.min(W-x,S.big?560:360);
+  scopes.forEach((k,i)=>{const eh=Math.min(ew*.62,(H-(legend?120:0))/scopes.length-6);put(flt[i],x,y,ew,eh);y+=eh+6});
+  if(legend)put(leg,x,y);
+ }else{
+  // in the corners of the picture; two in one corner lie above each other
+  const r=seen(F),sw=clamp(r.w*(S.big?.42:.27),136,460),used=[0,0,0,0];
+  list.forEach(e=>{
+   const i=flt.indexOf(e),c=S.pos[i],vec=S.sc[i]=='vec'&&e!=leg,eh=e==leg?leg.offsetHeight:Math.min(sw*.6,r.h*.46),ew=e==leg?leg.offsetWidth:vec?eh*1.06:sw;
+   const x=c&1?r.x+r.w-ew-8:r.x+8,y=c&2?r.y+r.h-eh-8-lift-used[c]:r.y+8+used[c];
+   used[c]+=eh+6;
+   put(e,x,Math.max(0,y),e==leg?null:ew,e==leg?null:eh);
+  });
+ }
+ for(const e of flt)if(e!=leg&&!e.hidden){const k=Math.min(devicePixelRatio||1,2),w=Math.round(e.clientWidth*k),h=Math.round(e.clientHeight*k);if(e.width!=w||e.height!=h){e.width=w;e.height=h}}
+ over();scopesDue=1;dirty();
+}
+// lines and bars above the picture; only drawn again when something about them changes
+const ASPECTS=[[2.39,'2.39'],[2.35,'2.35'],[2,'2.00'],[1.85,'1.85'],[16/9,'16:9'],[4/3,'4:3'],[1,'1:1'],[.8,'4:5'],[.5625,'9:16']];
+function guides(g,r,k){
+ let ink='rgba(255,255,255,.8)';
+ let ow=1;const line=(...p)=>{for(const[c,w]of[['rgba(0,0,0,.45)',ow+2],[ink,ow]]){g.strokeStyle=c;g.lineWidth=w*k;g.beginPath();for(let i=0;i<p.length;i+=4){g.moveTo(p[i],p[i+1]);g.lineTo(p[i+2],p[i+3])}g.stroke()}};
+ const frame=(q,s=1,n=1)=>{const x=q.x+q.w*(1-s)/2,y=q.y+q.h*(1-s)/2,w=q.w*s,h=q.h*s;ow=n;line(x,y,x+w,y,x+w,y,x+w,y+h,x+w,y+h,x,y+h,x,y+h,x,y);ow=1};
+ const around=(o,q,a)=>{g.fillStyle='rgba(0,0,0,'+a+')';g.beginPath();g.rect(o.x,o.y,o.w,o.h);g.rect(q.x,q.y,q.w,q.h);g.fill('evenodd')};
+ let b=r;
+ if(S.whole){   // everything the camera sends: mark what is recorded
+  const c=crop(0),fx=!S.mir!=!S.ud,x=fx?pw-c[0]-c[2]:c[0],y=S.ud?ph-c[1]-c[3]:c[1];
+  b={x:r.x+x/pw*r.w,y:r.y+y/ph*r.h,w:c[2]/pw*r.w,h:c[3]/ph*r.h};
+  if(b.w<r.w-1||b.h<r.h-1){around(r,b,.55);frame(b)}
+ }
+ // from parts of the JPEG to the screen
+ const c=crop(),A=crop(0),cam=S.afb&&pic.f&&pic.f.cam||[],X=v=>{const a=(v*pw-c[0])/c[2];return r.x+(!S.mir!=!S.ud?1-a:a)*r.w},Y=v=>{const a=(v*ph-c[1])/c[3];return r.y+(S.ud?1-a:a)*r.h},
+  spot=(x,y,w,h)=>({x:Math.min(X(x),X(x+w)),y:Math.min(Y(y),Y(y+h)),w:Math.abs(X(x+w)-X(x)),h:Math.abs(Y(y+h)-Y(y))});
+ // faces the app found: corners around the face, a small box at every eye. When the camera sends its own, those count.
+ if(S.face&&!cam.some(b=>b[4]==1||b[4]==2))for(const[x,y,w,h,eye]of pic.f||[]){
+  const q=spot(x,y,w,h),s=Math.min(q.w,q.h)*.2;
+  if(eye)frame(q);
+  else for(const[m,n,i,j]of[[q.x,q.y,1,1],[q.x+q.w,q.y,-1,1],[q.x,q.y+q.h,1,-1],[q.x+q.w,q.y+q.h,-1,-1]])line(m,n,m+i*s,n,m,n,m,n+j*s);
+ }
+ // the camera's own focus frames, in its own colours; without them the places that are sharp while the camera says that it is in focus
+ for(const[x,y,w,h,,how]of cam){ink=how==1?'#5BE37D':how==2?'#FFD23F':'rgba(255,255,255,.8)';frame(spot((A[0]+x*A[2])/pw,(A[1]+y*A[3])/ph,w*A[2]/pw,h*A[3]/ph))}
+ if(!frames&&S.sh)for(const[x,y,w,h]of sharp){ink='#5BE37D';frame(spot(x,y,w,h),1,2)}
+ ink='rgba(255,255,255,.8)';
+ if(!S.gd)return;
+ if(S.asp){
+  const a=S.asp*b.h,w=Math.min(b.w,a),h=Math.min(b.h,b.w/S.asp),q={x:b.x+(b.w-w)/2,y:b.y+(b.h-h)/2,w,h};
+  around(b,q,S.dark/100);frame(q);b=q;
+ }
+ const{x,y,w,h}=b;
+ if(S.third)line(x+w/3,y,x+w/3,y+h,x+w*2/3,y,x+w*2/3,y+h,x,y+h/3,x+w,y+h/3,x,y+h*2/3,x+w,y+h*2/3);
+ if(S.safe){frame(b,.9);frame(b,.8)}
+ if(S.cross){const s=Math.min(w,h)*.06;line(x+w/2-s,y+h/2,x+w/2+s,y+h/2,x+w/2,y+h/2-s,x+w/2,y+h/2+s)}
+}
+function lines(){
+ const g=ov.getContext('2d'),r=rect(),v=seen(r);
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ov.width,ov.height);
+ if(pic&&!clean){g.save();g.beginPath();g.rect(v.x*dot,v.y*dot,v.w*dot,v.h*dot);g.clip();guides(g,{x:r.x*dot,y:r.y*dot,w:r.w*dot,h:r.h*dot},dot);g.restore()}
+}
+function over(){
+ const r=rect(),v=seen(r),frame=$('#frame'),z=$('#zoom'),sp=$('#split');
+ lines();signPlace();
+ put(frame,v.x,v.y,v.w,v.h);
+ const x=r.x+S.sx*r.w;
+ sp.hidden=!(S.split&&S.lut&&!clean&&pic&&gl&&x>=v.x&&x<=v.x+v.w);
+ put(sp,x,v.y,null,v.h);
+ z.hidden=zoom.z<=1.001;
+ if(!z.hidden){
+  const k=r.w/crop()[2]/S.sq,o=k>=.99?+k.toFixed(1)+':1':'1:'+(1/k).toFixed(1);
+  z.innerHTML='<b></b><span></span>';z.firstChild.textContent=zoom.z.toFixed(1)+'x';z.lastChild.textContent=o+', picture '+Math.round(crop()[2])+' dots wide';
+  put(z,v.x+8,v.y+8);
+ }
+ marks();
+}
+
+// ---------- 6. Scopes ----------
+// a small copy of the recorded part, single dots without smoothing, so that peaks stay peaks
+const SW=256,SH=144,smp=mk('canvas'),tr=mk('canvas');
+smp.width=SW;smp.height=SH;tr.width=tr.height=256;
+const sg=smp.getContext('2d',{willReadFrequently:true}),tg=tr.getContext('2d'),ti=tg.createImageData(256,256),cnt=new Uint16Array(65536*3);
+const TONE=Uint8Array.from({length:SW*SH+1},(_,i)=>255*(1-Math.exp(-i/2.6)));
+let scopesDue=0,scopeMs=0,wheelCol=null;
+function sample(raw){
+ const c=crop(0);
+ sg.imageSmoothingEnabled=false;sg.drawImage(pic.img,c[0],c[1],c[2],c[3],0,0,SW,SH);
+ return measured(sg.getImageData(0,0,SW,SH).data,raw);
+}
+// levels and, if wanted, LUT: what the exposure tools look at
+function measured(d,raw){
+ if(S.lv)for(let i=0;i<d.length;i++)if((i&3)<3)d[i]=d[i]*1023/876-64/876*255+.5;
+ const l=!raw&&S.aft&&lutNow();
+ if(l)lutPixels(l,d);
+ return d;
+}
+const luma=(r,g,b)=>.2126*r+.7152*g+.0722*b;
+// where a colour lies on the vectorscope, -0.5 to 0.5, Cr upwards
+const vecAt=(r,g,b)=>{const y=luma(r,g,b);return[(b-y)/1.8556,(r-y)/1.5748]};
+function trace(kind,d){
+ const n=SW*SH*4,z=S.vz;
+ cnt.fill(0);
+ for(let i=0;i<n;i+=4){
+  const r=d[i],g=d[i+1],b=d[i+2],x=i>>2&255;
+  if(kind=='vec'){const y=luma(r,g,b),p=Math.round(128+(b-y)/1.8556*z),q=Math.round(128-(r-y)/1.5748*z);if(p>=0&&p<256&&q>=0&&q<256)cnt[(q*256+p)*3]++}
+  else if(kind=='parade'){const p=x/3|0;cnt[((255-r)*256+p)*3]++;cnt[((255-g)*256+p+85)*3+1]++;cnt[((255-b)*256+p+170)*3+2]++}
+  else if(S.wrgb){cnt[((255-r)*256+x)*3]++;cnt[((255-g)*256+x)*3+1]++;cnt[((255-b)*256+x)*3+2]++}
+  else cnt[((255-Math.round(luma(r,g,b)))*256+x)*3]++;
+ }
+ return cnt;
+}
+function traceImage(kind){
+ const o=ti.data;
+ if(kind=='vec'&&!wheelCol){   // every place in its own colour
+  wheelCol=new Uint8ClampedArray(65536*3);
+  for(let q=0,i=0;q<256;q++)for(let p=0;p<256;p++,i+=3){const b=(p-128)*3.2,r=(128-q)*3.2;wheelCol[i]=150+r*1.5748;wheelCol[i+1]=150-b*.1873-r*.4681;wheelCol[i+2]=150+b*1.8556}
+ }
+ for(let i=0;i<65536;i++){
+  const a=TONE[cnt[i*3]],b=TONE[cnt[i*3+1]],c=TONE[cnt[i*3+2]],j=i*4;
+  if(kind=='vec'){o[j]=a*wheelCol[i*3]/255;o[j+1]=a*wheelCol[i*3+1]/255;o[j+2]=a*wheelCol[i*3+2]/255}
+  else if(kind=='parade'||S.wrgb){o[j]=a+b*.2+c*.3;o[j+1]=a*.22+b+c*.45;o[j+2]=a*.2+b*.3+c}
+  else o[j]=o[j+1]=o[j+2]=a;
+  o[j+3]=255;
+ }
+ tg.putImageData(ti,0,0);
+}
+// levels worth a line of their own in log: middle grey, white, clipping
+const LOGLINES=()=>{const k=st&&st.log,c=CURVE[k];return c&&!(S.aft&&lutNow())?[[c.enc(.18),'grey'],[c.enc(.9),'white'],...(k=='slog3'?[[.94,'clip']]:[])]:[]};
+function drawScope(c,kind,d){
+ const g=c.getContext('2d'),W=c.width,H=c.height,k=W/c.clientWidth||1,small=H/k<120;
+ g.globalCompositeOperation='source-over';g.globalAlpha=1;
+ g.fillStyle='#0b0b0b';g.fillRect(0,0,W,H);
+ g.font=10*k+'px system-ui,sans-serif';g.lineWidth=k;g.textBaseline='middle';
+ const line=(x,y,X,Y,s)=>{g.strokeStyle=s;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()},word=(t,x,y,s,a)=>{g.fillStyle=s;g.textAlign=a||'left';g.fillText(t,x,y)};
+ g.imageSmoothingEnabled=true;
+ if(kind=='vec'){
+  const R=Math.min(W,H)-10*k,x=(W-R)/2,y=(H-R)/2,m=x+R/2,n=y+R/2,z=S.vz,at=(a,b)=>[x+(128.5+a*255*z)/256*R,y+(128.5-b*255*z)/256*R];
+  g.strokeStyle='#3a3a3a';g.beginPath();g.arc(m,n,R/2,0,7);g.stroke();
+  line(m,y,m,y+R,'#2b2b2b');line(x,n,x+R,n,'#2b2b2b');
+  // skin of every tone lies near 123 degrees
+  line(m,n,m+Math.cos(2.1468)*R/2,n-Math.sin(2.1468)*R/2,'#b98f7a');
+  for(const[t,...q]of[['R',1,0,0],['M',1,0,1],['B',0,0,1],['C',0,1,1],['G',0,1,0],['Y',1,1,0]]){
+   const p=vecAt(...q.map(v=>v*.75)),[a,b]=at(...p),s=4*k;
+   if(a>x+s&&a<x+R-s&&b>y+s&&b<y+R-s){g.strokeStyle='#7a7a7a';g.strokeRect(a-s,b-s,2*s,2*s);if(!small)word(t,a+(p[0]<0?-9:9)*k,b,'#919191','center')}
+  }
+  trace(kind,d);traceImage(kind);
+  g.globalCompositeOperation='lighter';g.drawImage(tr,x,y,R,R);g.globalCompositeOperation='source-over';
+  word('x'+z,W-5*k,H-8*k,'#919191','right');
+  return;
+ }
+ const pad=24*k,logs=LOGLINES();
+ if(kind=='hist'){
+  const x=8*k,w=W-16*k,y=6*k,h=H-22*k,X=v=>x+v*w,rgbH=S.hrgb,b=[0,1,2].map(()=>new Uint32Array(256));
+  for(let i=0;i<d.length;i+=4){if(rgbH){b[0][d[i]]++;b[1][d[i+1]]++;b[2][d[i+2]]++}else b[0][Math.round(luma(d[i],d[i+1],d[i+2]))]++}
+  for(const p of[0,.25,.5,.75,1]){line(X(p),y,X(p),y+h,'#2b2b2b');word(p*100,X(p),H-8*k,'#919191',p?p==1?'right':'center':'left')}
+  for(const[p]of logs)line(X(p),y,X(p),y+h,'#8a7434');
+  let top=1;for(const c of b)for(let i=3;i<252;i++)top=Math.max(top,c[i]);
+  g.globalCompositeOperation='lighter';
+  (rgbH?['#c93a3a','#2fa84a','#3d63e0']:['#b9b9b9']).forEach((s,j)=>{
+   g.fillStyle=s;g.beginPath();g.moveTo(x,y+h);
+   for(let i=0;i<256;i++)g.lineTo(X(i/255),y+h-Math.min(1,b[j][i]/top)*h);
+   g.lineTo(x+w,y+h);g.fill();
+  });
+  g.globalCompositeOperation='source-over';
+  hist=b;
+  return;
+ }
+ const x=pad,y=7*k,w=W-pad-5*k,h=H-14*k,Yy=v=>y+(255.5-v*255)/256*h;
+ for(const p of small?[0,50,100]:[0,20,40,60,80,100]){line(x,Yy(p/100),x+w,Yy(p/100),'#2b2b2b');word(p,x-4*k,Yy(p/100),'#919191','right')}
+ trace(kind,d);traceImage(kind);
+ g.globalCompositeOperation='lighter';g.drawImage(tr,x,y,w,h);g.globalCompositeOperation='source-over';
+ if(kind=='parade')for(const p of[1,2])line(x+w*p/3,y,x+w*p/3,y+h,'#4a4a4a');
+ g.setLineDash([3*k,4*k]);
+ for(const[p,t]of logs){line(x,Yy(p),x+w,Yy(p),'#8a7434');if(!small)word(t+' '+Math.round(p*100),x+w-2*k,Yy(p)-7*k,'#d0ae48','right')}
+ g.setLineDash([]);
+}
+let hist=null;
+function scopes(){
+ if(!pic||clean||!S.sc.length)return;
+ const t=now(),d=sample();
+ S.sc.forEach((k,i)=>{if(!flt[i].hidden)drawScope(flt[i],k,d)});
+ scopeMs+=(now()-t-scopeMs)*.1;
+}
+function legendRows(){
+ const b=bands(scaleNow()),key=JSON.stringify(b);
+ if(leg.key==key)return;
+ leg.key=key;leg.textContent='';
+ b.map((r,i)=>[r,b[i+1]]).filter(([r])=>r[1]).reverse().forEach(([r,n])=>{
+  const e=mk('span'),s=mk('i');s.style.background=r[1];
+  e.append(s,r[2],mk('em','',Math.max(0,Math.round(r[0]*100))+(n?' to '+Math.round(n[0]*100):' up')));leg.append(e);
+ });
+}
+
+// ---------- 7. The wire to the camera ----------
+let demo=null,sony=null,key=store.get('key'),st=null,stAt=0;
+let N=0,wait=[-1,-1],shown=0,probe=0,why='',errs=[null,null,null],fails=0,locked=0,everPic=0,lastPic=0;
+let faces=0,frames=0;   // 1 = the other end looks for faces / sends the focus frames that the camera draws itself
+const framesOff=()=>!S.afb;
+let times=[],rtt=9e9,base=null,delay=0,naps=new Set,sent=[0,0],apart=0,took=0;
+// a pause that wakeUp() can end early
+const nap=ms=>new Promise(r=>{const f=()=>{clearTimeout(t);naps.delete(f);r()},t=setTimeout(f,ms);naps.add(f)});
+const wakeUp=()=>[...naps].forEach(f=>f());
+const ready=async()=>{while(locked||document.hidden)await nap(200)};
+async function api(path,ms,read,o={}){
+ const c=new AbortController,t=setTimeout(()=>c.abort(),ms);
+ try{
+  const r=await(demo?demo(path,o):sony&&!path.includes('login')?sony(path,o):fetch(path,{cache:'no-store',credentials:'same-origin',...o,headers:{...o.headers,...(key?{'X-Sync-Key':key}:{})},signal:c.signal}));
+  if(r.status==401&&!path.includes('login')){door();throw 401}
+  return await read(r);
+ }finally{clearTimeout(t)}
+}
+function failed(i,e){
+ if(e===401)return;
+ errs[i]=typeof e=='number'?e:0;fails++;wait[i]=-1;N=shown=0;status();
+}
+const fine=i=>{errs[i]=null;fails=0};
+// Two of these run at the same time: while one picture comes in, the other request already waits for the next one.
+async function live(i,own){
+ while(own==run){
+  await ready();
+  // On a slow way both can get the same picture. Then, for a while, they ask by turns, half a round apart.
+  if(now()<apart)while(now()-sent[1-i]<clamp(took/2,60,400))await nap(8);
+  const o=wait[1-i];let after=Math.max(N,o<0?0:o+1),old=now()-lastPic>3000&&!i&&now()-probe>2000;
+  if(old){probe=now();after=0}   // the camera may have started to count from 1 again
+  wait[i]=after;
+  sent[i]=now();
+  try{
+   await api('/api/cam/live?after='+after,8000,async r=>{
+    const at=now(),n=+r.headers.get('X-Frame'),t=+r.headers.get('X-Time');
+    wait[i]=-1;
+    if(own!=run)return;
+    if(r.status==204){why=r.headers.get('X-Why')||'busy';if(at-sent[i]<300)await nap(300);return}
+    if(!r.ok)throw r.status;
+    if(after&&n<=N)apart=now()+6000;
+    if(n>N||old&&n!=shown)N=n;
+    const b=await r.blob(),h=r.headers.get('X-Faces'),q=r.headers.get('X-Boxes');took=now()-sent[i];
+    if(own==run&&(n>shown||old&&n!=shown)){
+     why='';
+     if(h!=null&&!faces||q!=null&&!frames){if(h!=null)faces=1;if(q!=null)frames=1;changed()}
+     // x, y, width, height in parts of the JPEG, 1 = eye
+     const f=(h||'').split(';').map(s=>s.split(',').map((v,i)=>i<4?v/1000:+v)).filter(a=>a.length>4&&a.every(isFinite));
+     // the same in parts of the recorded picture, then kind (0 area, 1 face, 2 eye, 3 tracked object) and state (0 only found, 1 in focus, 2 searching)
+     f.cam=(q||'').split(';').map(s=>s.split(',').map((v,i)=>i<4?v/1000:+v)).filter(a=>a.length>5&&a.every(isFinite));
+     keep(b,at,f,n);got(b,n,t,at,f);
+    }else if(!n||old)await nap(300);
+   });
+   fine(i);
+  }catch(e){if(own!=run)return;failed(i,e);await nap(Math.min(3000,300*2**Math.min(fails>>1,5)))}
+ }
+}
+// decode; when pictures come faster than this device can decode, only the newest one waits
+let decoding=0,later=null;
+async function decode(b){
+ if(window.createImageBitmap&&!query.has('img'))try{return await createImageBitmap(b,{colorSpaceConversion:'none'})}catch(e){return createImageBitmap(b)}
+ const img=new Image,a=URL.createObjectURL(b);
+ try{await new Promise((r,j)=>{img.onload=r;img.onerror=j;img.src=a})}finally{URL.revokeObjectURL(a)}
+ return img;
+}
+const show=p=>{if(next&&next.img.close)next.img.close();next=p;dirty()};
+async function got(b,n,t,at,f){
+ shown=n;
+ if(rep){lastPic=now();return}   // the last seconds are being looked at
+ if(decoding){later=[b,n,t,at,f];return}
+ decoding=1;
+ try{
+  const img=await decode(b);
+  if(rep){if(img.close)img.close()}
+  else{lastPic=now();everPic=1;show({img,blob:b,t,at,f,n})}
+ }catch(e){}
+ decoding=0;
+ if(later){const l=later;later=null;got(...l)}
+}
+async function stateLoop(own){
+ let v=0;
+ while(own==run){
+  await ready();
+  try{
+   const t=now();
+   await api('/api/cam/state?after='+v,12000,async r=>{
+    if(!r.ok)throw r.status;
+    const j=await r.json();
+    if(j.relay&&!sony){sony=sonyCamera();return}   // the camera itself serves this page: see section "The camera serves this page itself"
+    const first=!v;j.set=j.set||{};j.can=j.can||[];
+    if(own!=run)return;
+    if(first)rtt=Math.min(rtt,now()-t);
+    if(!first&&j.v===v&&now()-t<100)await nap(250);
+    v=j.v||0;st=j;stAt=now();newState();
+   });
+   fine(2);
+  }catch(e){if(own!=run)return;v=0;failed(2,e);await nap(Math.min(3000,400*2**Math.min(fails>>1,5)))}
+ }
+}
+let run=0;
+function start(){
+ run++;st=null;N=0;shown=0;wait=[-1,-1];errs=[null,null,null];why='';everPic=0;times=[];base=null;rtt=9e9;pend={};recWant=null;later=null;
+ faces=frames=0;rep=null;tape=[];tapeB=0;$('#rep').hidden=true;labState(null);
+ live(0,run);live(1,run);stateLoop(run);labLoop(run);status();
+}
+// one command after the other; of several waiting values for the same setting only the newest is sent
+let jobs=[],sending=0;
+function cmd(o,done){
+ const s=form(o),q=lab&&lab.run&&lab.run.phase;
+ // while a photo set is being taken, nothing else goes to the camera
+ if(o.on!==0&&(q=='prepare'||q=='shoot'||q=='wait'&&o.c=='rec')){toast('A photo set is being taken. Stop it first.');if(done)done(false);ui();return}
+ if(o.c=='set')jobs=jobs.filter(j=>j.n!==o.n);
+ jobs.push({s,done,n:o.c=='set'?o.n:null});pump();
+}
+async function pump(){
+ if(sending||!jobs.length)return;
+ sending=1;
+ const j=jobs.shift();let a;
+ try{a=await api('/api/cam/do',9000,r=>{if(!r.ok)throw r.status;return r.json()},j.s)}
+ catch(e){a={ok:0,why:e===401?'Enter the PIN first':'The command did not reach the camera'}}
+ sending=0;
+ if(!a.ok)toast(a.why||'The camera did not accept that');
+ if(j.done)j.done(!!a.ok);
+ ui();pump();
+}
+const can=k=>!!(st&&st.can&&st.can.includes(k)),ask=o=>new Promise(r=>cmd(o,r));
+// waits until something is true; 0 when it takes too long
+const till=async(f,ms)=>{for(const t=now();now()-t<ms;await nap(30))if(f())return 1;return 0};
+
+// what is wrong, and what to do about it
+const WHY={
+ menu:['The camera shows its menu','Close the menu on the camera and the picture comes back.'],
+ playback:['The camera shows recordings','Press the shutter button halfway and the picture comes back.'],
+ off:['The camera sends no picture','Wake it up: press the shutter button halfway, or switch the camera off and on.'],
+ starting:['The picture is starting',''],
+ busy:['The camera is busy','The picture comes back by itself.']
+};
+function trouble(){
+ if(errs[0]!=null&&errs[1]!=null&&(st||errs[2]!=null)||errs[2]!=null&&!everPic){
+  const e=errs.find(x=>x)||0;
+  if(e==404)return['No camera at this address','Open this page from the camera itself or from the Mac app, not as a file or from another website.'];
+  if(e)return['The camera answers with an error ('+e+')','Switch the camera off and on. This page keeps trying by itself.'];
+  return['No connection to the camera',(navigator.onLine===false?'This device has no network. Join the Wi-Fi of the camera.':'Is the camera on, and is this device in the same Wi-Fi as the camera? With the Mac app: is it open?')+' This page keeps trying by itself.'+(st&&st.rec?' The camera was recording and most likely still is.':'')];
+ }
+ const[h,p]=why?WHY[why]||WHY.busy:everPic?['The picture stands still','No new picture for a moment. Move closer to the camera if this happens often.']:['Looking for the camera',''];
+ return[h,st&&st.why||p];   // the other end often knows better what to do
+}
+function status(){
+ const old=!rep&&(now()-lastPic>1300||!everPic),[h,p]=trouble(),gate=$('#gate'),first=!everPic&&!st,m=$('#msg');
+ gate.hidden=!(locked||first);
+ if(!locked&&first){txt(gate.querySelector('h1'),h);txt(gate.querySelector('.t'),p||'One moment.');gate.querySelector('form').hidden=true;$('#again').hidden=errs.every(e=>e==null);$('.btns').hidden=false;txt($('.bad'),'')}
+ stage.classList.toggle('old',old);
+ m.hidden=!old||first;
+ if(!m.hidden){txt(m.firstChild,h);txt(m.lastChild,p);m.style.top=(everPic?seen(rect()).y+seen(rect()).h/2:stage.clientHeight*.4)+'px'}
+}
+// the door: a PIN that stands on the screen of the camera or the Mac
+let shut=0;
+function door(){
+ if(locked)return;
+ locked=1;N=shown=0;wait=[-1,-1];const g=$('#gate');
+ g.hidden=false;txt(g.querySelector('h1'),'Enter the PIN');txt(g.querySelector('.t'),'You find it on the screen of the camera, or in the Mac app.');
+ g.querySelector('form').hidden=false;$('.btns').hidden=true;$('#pin').value='';txt($('.bad'),'');$('#pin').focus();
+}
+$('#gate form').onsubmit=async e=>{
+ e.preventDefault();
+ const v=$('#pin').value.trim(),b=$('#gate .go');
+ if(!v||shut)return;
+ b.disabled=true;
+ try{
+  await api('/api/login',9000,async r=>{
+   const j=await r.json();
+   if(r.ok&&j.key){key=j.key;store.set('key',key);locked=0;$('#pin').blur();status();wakeUp();return}
+   $('#pin').value='';
+   for(shut=j.wait||0;shut>0;shut--){txt($('.bad'),'That is not the PIN. Next try in '+shut+' s.');await new Promise(r=>setTimeout(r,1000))}
+   txt($('.bad'),'That is not the PIN. Try again.');
+  },form({pin:v}));
+ }catch(e){txt($('.bad'),'The camera did not answer. Try again.')}
+ shut=0;b.disabled=false;
+};
+$('#again').onclick=wakeUp;
+$('#try').onclick=()=>goDemo(1);
+function goDemo(on){demo=on?demoCamera():null;zoom={z:1,x:.5,y:.5};spots=[];start();changed()}
+
+// ---------- 8. Remote control ----------
+const ORDER=['iso','shutter','aperture','ev','wb','focus','drive','live'];
+const NAMES={iso:'ISO',shutter:'Shutter',aperture:'Aperture',ev:'EV',wb:'White bal.',focus:'Focus',drive:'Drive',live:'Live picture'};
+const LOCK='M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3';
+let pend={},recWant=null,recAt=0,recStart=null,open=null,held=0;
+const fps=()=>{const m=/(\d+(?:\.\d+)?)\s*[pi]\b/i.exec(st&&st.format||'');return m?+m[1]:0};
+const secs=v=>{const m=/^1\/(\d+(?:\.\d+)?)$/.exec(v);return m?1/m[1]:/^[\d.]+"?$/.test(v)?parseFloat(v):0};
+// shutter time as an angle at the frame rate of the recording; nothing when it does not apply
+function angle(v){const a=360*fps()*secs(v);return st&&st.movie&&a>0&&a<=361?(a>=100?Math.round(a):+a.toFixed(1))+'°':''}
+function label(n,v,both){
+ if(n=='aperture'&&/^[\d.]+$/.test(v))return'f/'+v;
+ if(n=='shutter'&&S.ang&&angle(v))return angle(v);
+ if(v=='AUTO')return'Auto';
+ return v||'-';
+}
+const other=(n,v)=>n=='shutter'&&angle(v)?S.ang?v:angle(v):'';
+const val=n=>pend[n]&&pend[n].v!=null?pend[n].v:st&&st.set&&st.set[n]?st.set[n].v:'';
+const bar=$('#strip'),D=$('#draw'),acts=$('#acts');
+function ui(){
+ const s=st&&st.set||{},names=[...ORDER.filter(n=>s[n]||n=='focus'&&can('focus')),...Object.keys(s).filter(n=>!ORDER.includes(n))];
+ if(bar.key!=names.join()){
+  bar.key=names.join();bar.textContent='';
+  for(const n of names){const b=mk('button');b.dataset.n=n;b.innerHTML='<span></span><b></b>';b.onclick=()=>drawer(n);bar.append(b)}
+  layout();
+ }
+ for(const b of bar.children){
+  const n=b.dataset.n,q=s[n],lock=q&&!q.rw,o=q?other(n,val(n)):'',t=(NAMES[n]||n)+(o?' '+o:'');
+  b.className=(open==n?'open ':'')+(pend[n]?'pend ':'')+(lock?'lock':'');
+  b.setAttribute('aria-label',(NAMES[n]||n)+' '+val(n)+(lock?', locked':''));
+  if(b.t!=t+lock+!!pend[n]){b.t=t+lock+!!pend[n];b.firstChild.textContent=t+(pend[n]?' ...':'');if(lock)b.firstChild.insertAdjacentHTML('beforeend',svg(LOCK))}
+  txt(b.lastChild,q?pend[n]&&pend[n].v==null?'...':label(n,val(n)):'near/far');
+ }
+ bar.hidden=!names.length;
+ // photo, record, autofocus
+ const k=['photo','rec','af'].filter(can).join();
+ if(acts.key!=k){
+  acts.key=k;acts.textContent='';if(held){held=0;cmd({c:'af',on:0})}
+  if(can('photo')){const b=mk('button','act');b.innerHTML='<i>'+svg('M5 8.5h3l1.5-2.5h5L16 8.5h3v9H5zM12 10.5a2.6 2.6 0 100 5.2 2.6 2.6 0 000-5.2z')+'</i>Photo';b.onclick=photo;acts.append(b)}
+  if(can('rec')){const b=mk('button');b.id='rec';b.innerHTML='<i></i><span></span>';b.onclick=record;acts.append(b)}
+  if(can('af')){const b=mk('button','act');b.id='af';b.innerHTML='<i>AF</i><span>hold</span>';hold(b);acts.append(b)}
+  layout();
+ }
+ clock();
+ $('#frame').hidden=!(st&&st.rec)||!pic;
+ // what the camera's own autofocus says
+ const f=st&&st.af||'',a=$('#af');
+ stage.dataset.af=f;afSign(f);
+ if(a){for(const k of['ok','search','fail'])a.classList.toggle(k,f==k);a.lastChild.className=f&&f!='fail'?'dot '+f:'';txt(a.lastChild,{ok:'in focus',search:'focusing',fail:'no focus'}[f]||'hold')}
+ if(open&&!s[open]&&!(open=='focus'&&can('focus')))drawer(null);
+ else if(open)wheelSync();
+}
+const hms=s=>{s=Math.max(0,Math.floor(s));const h=s/3600|0,m=(s/60|0)%60,p=v=>String(v).padStart(2,'0');return(h?h+':'+p(m):m)+':'+p(s%60)};
+const recTime=()=>hms((now()-recStart)/1000);
+function clock(){
+ const r=$('#rec'),on=st&&st.rec;
+ if(r){r.className=(on?'on ':'')+(recWant!=null?'wait':'');txt(r.lastChild,recWant!=null?recWant?'starting':'stopping':on?recTime():'Record');r.setAttribute('aria-label',on?'Stop recording':'Record')}
+ if(on)txt($('#frame b'),recTime());
+ $('#frame b').hidden=!clean;
+}
+function record(){
+ if(!can('rec')||recWant!=null)return;
+ recWant=st.rec?0:1;recAt=now();ui();
+ cmd({c:'rec',on:recWant},ok=>{if(!ok)recWant=null});
+}
+const photo=()=>{
+ if(lab&&lab.run&&lab.run.phase=='wait')nextPhoto();   // in a photo set this is its next photo
+ else if(can('photo'))cmd({c:'photo'},ok=>ok&&toast('Photo taken'));
+};
+// autofocus works as long as the button is held
+function hold(b){
+ const up=()=>{if(!held)return;held=0;b.classList.remove('held');cmd({c:'af',on:0})};
+ b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}if(held)return;held=1;b.classList.add('held');cmd({c:'af',on:1},ok=>{if(!ok){held=0;b.classList.remove('held')}})};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=up;b.up=up;
+}
+function setVal(n,v){
+ if(!st||!st.set[n]||v===val(n))return;
+ if(v===st.set[n].v&&!jobs.length&&!sending)delete pend[n];
+ else pend[n]={v,t:now(),was:st.set[n].v};
+ const p=pend[n];
+ ui();
+ cmd({c:'set',n,v},ok=>{if(p&&pend[n]===p){if(ok)p.t=now();else delete pend[n]}});
+}
+function stepVal(n,by){
+ const s=st.set[n];
+ if(s.rw==2){pend[n]={v:null,t:now(),was:s.v};const p=pend[n];ui();cmd({c:'step',n,by},ok=>{if(!ok&&pend[n]===p)delete pend[n]});return}
+ const i=s.o.indexOf(val(n))+by;
+ if(s.o[i]!=null)setVal(n,s.o[i]);
+}
+function newState(){
+ for(const n in pend){
+  const s=st.set&&st.set[n],p=pend[n];
+  if(!s||s.v===p.v||p.v==null&&s.v!==p.was)delete pend[n];
+ }
+ if(recWant!=null&&!!st.rec==!!recWant)recWant=null;
+ // the camera tells whole seconds: keep our own start as long as it fits, so that the time does not jump
+ const z=stAt-Math.max(0,st.rec_s||0)*1000;recStart=st.rec?recStart==null?z:clamp(recStart,z-1000,z):null;
+ for(const n of['size','area','format','movie','log'])if(JSON.stringify(st[n])!==last[n]){last[n]=JSON.stringify(st[n]);relay=1}
+ const c=[st.can,st.rec,knob()].join(),e=['iso','shutter','aperture','ev','wb'].map(n=>st.set[n]&&st.set[n].v).join();
+ if(e!==last.exp){last.exp=e;T.learn=8}   // the brightness changes: no reason to release
+ if(c!==last.can){last.can=c;if(app.classList.contains('pan'))panel()}
+ ui();infoLine();status();
+ if(relay){relay=0;layout()}
+}
+let last={},relay=0;
+// the drawer with the value wheel, right above the strip
+let wheel=null,touching=0,user=0,settle=0,wkey='';
+function drawer(n){
+ const s=n&&st&&st.set&&st.set[n];
+ if(s&&!s.rw&&!(n=='focus'&&can('focus'))){toast((NAMES[n]||n)+' is locked: the camera does not allow changes in this mode');n=null}
+ open=open==n?null:n;wheel=null;D.textContent='';D.hidden=!open;D.className=s&&s.rw&&n=='focus'&&can('focus')?'two':'';
+ if(open){
+  if(s&&s.rw){
+   const r=mk('div','vals'),a=mk('button','st',s.rw==2?'-':'‹'),b=mk('button','st',s.rw==2?'+':'›');
+   a.setAttribute('aria-label','one step down');b.setAttribute('aria-label','one step up');
+   a.onclick=()=>stepVal(n,-1);b.onclick=()=>stepVal(n,1);
+   if(s.rw==1){
+    const box=mk('div','box');wheel=mk('div','wheel');
+    s.o.forEach(v=>{const e=mk('button','',label(n,v)),o=other(n,v);if(o)e.append(mk('small','',o));e.onclick=()=>{setVal(n,v);centre(1)};wheel.append(e)});
+    wheel.ontouchstart=()=>{touching=user=1};
+    wheel.ontouchend=wheel.ontouchcancel=()=>{touching=0;settled()};
+    wheel.onscroll=()=>{mark();if(user)settled()};
+    wheel.onwheel=e=>{e.preventDefault();turn+=e.deltaY||e.deltaX;if(Math.abs(turn)>24){stepVal(n,Math.sign(turn));turn=0}};
+    box.append(wheel);r.append(a,box,b);
+   }else r.append(a,mk('div','one'),b);
+   D.append(r);
+  }
+  if(n=='focus'&&can('focus')){
+   const f=mk('div','near');f.append(mk('span','','near'));
+   for(const by of[-3,-2,-1,1,2,3]){const b=mk('button','',(by<0?'‹':'›').repeat(Math.abs(by)));b.setAttribute('aria-label',(by<0?'nearer':'farther')+', size '+Math.abs(by));b.onclick=()=>cmd({c:'focus',by});f.append(b)}
+   f.append(mk('span','','far'));D.append(f);
+  }
+  wkey=s?s.o.join()+s.rw:'';
+ }
+ ui();layout();
+ if(wheel)centre();
+}
+let turn=0;
+const settled=()=>{clearTimeout(settle);settle=setTimeout(()=>{
+ if(touching||!wheel||!user)return;
+ user=0;const v=st.set[open]&&st.set[open].o[middle()];if(v!=null)setVal(open,v);
+},170)};
+const middle=()=>clamp(Math.round(wheel.scrollLeft/78),0,wheel.children.length-1);
+function mark(){const m=middle(),v=st.set[open].o,w=v.indexOf(val(open));[...wheel.children].forEach((e,i)=>e.className=(i==m?'on ':'')+(i==w&&pend[open]?'pend':''))}
+function centre(soft){const i=st.set[open].o.indexOf(val(open));user=0;if(i>=0)wheel.scrollTo({left:i*78,behavior:soft?'smooth':'auto'});mark()}
+function wheelSync(){
+ const s=st.set&&st.set[open];
+ if(s&&s.o.join()+s.rw!=wkey&&!touching){const n=open;open=null;if(s.rw)drawer(n);else{D.hidden=true;D.textContent='';wheel=null;ui()}return}
+ if(wheel){if(!touching&&!user&&s.o[middle()]!==val(open))centre(1);else mark()}
+ const o=D.querySelector('.one');
+ if(o){o.className='one'+(pend[open]?' pend':'');txt(o,pend[open]?'...':label(open,s.v))}
+}
+
+// ---------- 9. Tools, panel, information ----------
+const TOOLS={
+ fc:['False colour','M4 5h16v14H4zM4 9.7h16M4 14.3h16M8 5v4.7M14 9.7v4.6'],
+ zeb:['Zebra','M4 5h16v14H4zM4 13l8-8M4 19L18 5M10 19L20 9M16 19l4-4'],
+ pk:['Peaking','M3 18l6-10 4 6.5 2.5-3.5L21 18M3 18h18'],
+ lut:['LUT','M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'],
+ wave:['Waveform','M3 12c2.2 0 2-6 4-6s2 12 4 12 2-9 4-9 1.6 5 3 5 1-2 3-2'],
+ parade:['Parade','M5 19V9M7 16V6M10.5 18v-7M12.5 15V8M16 19V7M18 14V5'],
+ vec:['Vectorscope','M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16M4 12h16M12 12L7.6 5.3'],
+ hist:['Histogram','M3 19h18M4 19c3 0 3-10 6-10s2 5 4 5 2.5-8 6-8v13'],
+ gd:['Guides','M4 5h16v14H4zM9.3 5v14M14.7 5v14M4 9.7h16M4 14.3h16'],
+ split:['Before/after','M4 5h16v14H4zM12 3v18M15 9h2M15 12h2M15 15h2'],
+ loupe:['Loupe','M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.2 15.2L21 21'],
+ still:['Save still','M5 5h14v9H5zM12 11v9M9 17l3 3 3-3'],
+ face:['Faces','M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9.5 9.5V11M14.5 9.5V11M9 14.5c1.8 1.6 4.2 1.6 6 0'],
+ fm:['Focus meter','M4 17a8 8 0 0116 0M12 17l4-6'],
+ long:['Long exposure','M15 7a5 5 0 110 10 5 5 0 010-10zM3 8h5M3 12h3M3 16h5'],
+ trail:['Light trails','M4 20A16 16 0 0120 4M9 20A11 11 0 0120 9M14 20a6 6 0 016-6'],
+ night:['Night view','M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z'],
+ stack:['All in focus','M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'],
+ ghost:['Ghost','M4 4h11v11H4zM9 9h11v11H9z'],
+ trg:['Trigger','M13 3L6 13h5l-1 8 8-11h-5z'],
+ rep:['Last 10 s','M5 9a8 8 0 11-1 4M5 4v5h5']
+};
+const SCOPES=['wave','parade','vec','hist'],GPU=['fc','zeb','pk','lut','split'];
+const isOn=id=>FXS.includes(id)?S.fx==id:id=='trg'?T.on:id=='rep'?rep:SCOPES.includes(id)?S.sc.includes(id):id=='loupe'?zoom.z>1.001:id=='still'?0:id=='split'?S.split&&S.lut:S[id];
+function toggle(id){
+ if(GPU.includes(id)&&!gl){toast('This browser has no WebGL, so '+TOOLS[id][0]+' does not work here');return}
+ if(FXS.includes(id)&&!fxOk){toast(TOOLS[id][0]+' needs WebGL 2, and this browser does not have it');return}
+ if(id=='face'&&!faces){toast('This connection does not look for faces');return}
+ if(FXS.includes(id)){S.fx=S.fx==id?0:id;if(S.fx=='ghost'&&!(G[0]&&G[0].photo))keepGhost(0)}
+ else if(id=='trg')trigger();
+ else if(id=='rep')replay(!rep);
+ else if(SCOPES.includes(id))S.sc=S.sc.includes(id)?S.sc.filter(x=>x!=id):[...S.sc.slice(-1),id];
+ else if(id=='loupe')loupe();
+ else if(id=='still')still(2);
+ else if(id=='split'){S.split=isOn('split')?0:1;if(S.split)S.lut=1}
+ else S[id]=S[id]?0:1;
+ if((id=='lut'||id=='split')&&S.lut&&!lutNow())toast('No log profile on the camera. Choose a LUT under Tools, Colour.');
+ if(id=='gd'&&S.gd&&!S.third&&!S.cross&&!S.safe&&!S.asp)S.third=1;
+ changed();
+}
+// after every change of a setting
+function changed(quiet){
+ save();quickRow();boxes();
+ app.classList.toggle('noinfo',!S.info);
+ if(!quiet&&app.classList.contains('pan'))panel();
+ ui();layout();
+}
+function quickRow(){
+ const q=$('#quick'),ids=[...S.quick,'clean','tools'],k=ids.join();
+ if(q.key!=k){
+  q.key=k;q.textContent='';
+  ids.forEach((id,i)=>{
+   const b=mk('button'),t=TOOLS[id]||(id=='clean'?['Clean','M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5']:['Tools','M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9M15 5.5v4M9 14.5v4']);
+   b.innerHTML=svg(t[1])+'<span>'+t[0]+'</span>';b.dataset.t=id;
+   if(id=='clean')b.onclick=()=>setClean(1);
+   else if(id=='tools')b.onclick=()=>showPanel();
+   else{   // hold a button to put another tool there
+    let h=0;
+    b.onpointerdown=()=>{h=setTimeout(()=>{h=-1;S.tab=7;showPanel(1);toast('Choose the four quick buttons here')},650)};
+    b.onpointerup=b.onpointerleave=b.onpointercancel=()=>{if(h>0){clearTimeout(h);h=0}};
+    b.onclick=()=>{if(h!=-1)toggle(id);h=0};
+   }
+   q.append(b);
+  });
+ }
+ for(const b of q.children){const id=b.dataset.t,on=id=='tools'?app.classList.contains('pan'):TOOLS[id]&&isOn(id);b.className=on?'on':'';b.setAttribute('aria-pressed',!!on)}
+}
+function setClean(v){clean=v;app.classList.toggle('clean',!!v);if(v)drawer(null);layout();ui();status()}
+function showPanel(v){const on=v==null?!app.classList.contains('pan'):v;app.classList.toggle('pan',!!on);if(on){if(open)drawer(null);panel()}runLine();quickRow();layout();status();infoLine()}
+const TABS=['Exposure','Focus','Colour','Frame','Live','Sets','Save','Setup'];
+function panel(){
+ if(S.tab==5&&!lab)S.tab=0;
+ const P=$('#panel'),o=$('#rows'),top=o&&P.tab==S.tab?o.scrollTop:0,t=mk('div'),r=mk('div'),h=mk('div');
+ t.id='tabs';r.id='rows';P.tab=S.tab;t.append(h);
+ TABS.forEach((n,i)=>{if(i==5&&!lab)return;const b=mk('button',i==S.tab?'on':'',n);b.dataset.i=i;b.onclick=()=>{S.tab=i;save();panel()};h.append(b)});
+ const x=mk('button','x','×');x.setAttribute('aria-label','Close');x.onclick=()=>showPanel(0);t.append(x);
+ r.append(...PAGES[S.tab]().filter(Boolean));
+ P.replaceChildren(t,r);r.scrollTop=top;
+ const b=h.querySelector('.on');h.scrollLeft=b.offsetLeft+b.offsetWidth-h.clientWidth-h.offsetLeft+30;
+ runLine();liveText();
+}
+const panelText=(q,t)=>{const e=$(q);if(e)txt(e.querySelector('small')||e,t)};
+const row=(t,...e)=>{const r=mk('div','row');if(t)r.append(mk('span','',t));r.append(...e);return r};
+const sw=(k,t,sub,on=S[k])=>{const b=mk('button','sw'+(on?' on':'')+(sub?' sub':''),t);b.append(mk('i'));b.setAttribute('role','switch');b.setAttribute('aria-checked',!!on);b.dataset.k=k;b.onclick=()=>{if(TOOLS[k])toggle(k);else{S[k]=S[k]?0:1;changed()}};return b};
+const segs=(t,o,v,f)=>{const d=mk('div','seg');for(const[x,l]of o){const b=mk('button',x===v?'on':'',l);b.onclick=()=>f(x);d.append(b)}return row(t,d)};
+const seg=(k,t,o)=>{const r=segs(t,o,S[k],v=>{S[k]=v;changed()});r.lastChild.dataset.k=k;return r};
+const rng=(k,t,a,b,unit)=>{const i=mk('input'),o=mk('output','',S[k]+unit);i.type='range';i.min=a;i.max=b;i.value=S[k];i.dataset.k=k;i.setAttribute('aria-label',t);i.oninput=()=>{S[k]=+i.value;o.textContent=S[k]+unit;changed(1)};return row(t,i,o)};
+const big=(t,s,f,id)=>{const b=mk('button','big',t);if(s)b.append(mk('small','',s));if(id)b.id=id;b.onclick=f;return b};
+const note=(t,id)=>{const e=mk('div','note',t);if(id)e.id=id;return e};
+const rate=()=>times.length>1?(times.length-1)*1000/(times[times.length-1]-times[0]):0;
+// what the long exposure amounts to, in seconds
+const span=()=>{const f=rate(),t=f?S.fxn/f:0;return t?(t<9.95?t.toFixed(1):Math.round(t))+' s':''};
+function longText(){
+ const f=rate(),s=st&&st.set.shutter?secs(st.set.shutter.v):0,n=Math.round(Math.log2(s?S.fxn/f/s:S.fxn));
+ return f?'Shows '+span()+' at '+Math.round(f)+' pictures a second. A photo that long '+(n>0?'needs an ND filter of about '+n+(n>1?' stops':' stop')+(s?' at this aperture and ISO.':'.'):'needs no filter.'):'';
+}
+function liveText(){
+ panelText('#fxT',longText());
+ panelText('#fxA',fx&&fx.k=='trail'?'Light has been collected for '+hms((now()-fx.since)/1000):'Forget everything so far');
+ panelText('#trT',T.n?'Released '+T.n+(T.n>1?' times':' time'):'Not released yet');
+}
+const PAGES=[
+ ()=>[
+  ...(gl?[
+   sw('fc','False colour'),
+   S.fc&&seg('fcs','Scale',[['auto','Auto'],['ire','IRE'],['slog3','S-Log3'],['slog2','S-Log2'],['hlg','HLG']]),
+   S.fc&&sw('leg','Legend',1),
+   sw('zeb','Zebra'),
+   S.zeb&&sw('z1','Everything from a level up',1),S.zeb&&S.z1&&rng('z1v','From',30,100,' %'),
+   S.zeb&&sw('z2','A band, 5 % up and down',1),S.zeb&&S.z2&&rng('z2v','Around',5,95,' %')
+  ]:[note('This browser has no WebGL: picture, guides and scopes work, the other tools do not.')]),
+  knob()&&big(ettr&&ettr.on?'Stop':'As bright as possible',ettr&&ettr.say||'Changes '+(knob()=='ev'?'the exposure correction':knob()=='iso'?'the ISO':'the shutter')+' until just before parts of the picture become pure white',brightest,'ettr'),
+  (()=>{const d=mk('div','seg');for(const k of SCOPES){const b=mk('button',S.sc.includes(k)?'on':'',TOOLS[k][0]);b.onclick=()=>toggle(k);d.append(b)}return row('Scopes, up to two',d)})(),
+  S.sc.includes('wave')&&seg('wrgb','Waveform',[[0,'Brightness'],[1,'RGB']]),
+  S.sc.includes('hist')&&seg('hrgb','Histogram',[[0,'Brightness'],[1,'RGB']]),
+  S.sc.includes('vec')&&seg('vz','Vectorscope',[[1,'x1'],[2,'x2'],[4,'x4']]),
+  S.sc.length&&seg('big','Size',[[0,'Small'],[1,'Large']]),
+  S.sc.length&&seg('dock','Place',[[1,'Outside'],[0,'On the picture']]),
+  S.sc.length&&note('On the picture: drag a scope to another corner. Tap it to change what it shows, double tap for its size.')
+ ],
+ ()=>[
+  gl&&sw('pk','Focus peaking'),
+  gl&&(()=>{const d=mk('div','seg');PEAK.forEach((c,i)=>{const b=mk('button','c'+(S.pkc==i?' on':''));b.style.setProperty('--c',c);b.setAttribute('aria-label',['red','yellow','green','white','blue'][i]);b.onclick=()=>{S.pkc=i;S.pk=1;changed()};d.append(b)});return row('Colour',d)})(),
+  gl&&rng('pks','Sensitivity',1,10,''),
+  gl&&seg('pkb','Picture',[[0,'Colour'],[1,'Grey'],[2,'Edges only']]),
+  can('touch')&&sw('tf','Tap on the picture to focus there'),
+  frames&&sw('afb','Focus frames of the camera'),
+  frames&&S.afb&&note('Green: in focus. Yellow: still searching. White: a face or an object that the camera has found.'),
+  !frames&&sw('sh','Green squares where it is sharp'),
+  !frames&&S.sh&&note('While the camera says "in focus". Measured by this app: this connection does not tell where the camera focused.'),
+  faces&&sw('face','Faces'),
+  faces&&note('This app finds the faces and eyes itself. They are not the focus boxes of the camera.'),
+  note('Hold a finger on the picture to measure there. Double tap for the loupe.')
+ ],
+ ()=>{
+  if(!gl)return[note('This browser has no WebGL: LUTs do not work here.')];
+  const L=[['auto','Automatic, from the camera'],...BUILT,...luts.map(l=>[l.id,l.name,1])],f=lutNow();
+  return[
+   sw('lut','LUT'),
+   ...L.map(([id,n,del])=>{const d=mk('div','lut'),b=mk('button',S.ln==id?'on':'',n);b.onclick=()=>{S.ln=id;S.lut=1;changed()};d.append(b);
+    if(del){const x=mk('button','del','×');x.setAttribute('aria-label','Remove '+n);x.onclick=()=>{luts=luts.filter(l=>l.id!=id);if(S.ln==id)S.ln='auto';db('readwrite',s=>s.delete(id)).catch(()=>{});changed()};d.append(x)}return d}),
+   S.lut&&!f&&note('The camera reports no log profile, so the automatic choice shows the picture as it is.'),
+   big('Import .cube files',0,()=>$('#file').click()),
+   rng('ls','Strength',0,100,' %'),
+   sw('split','Before/after, drag the line'),
+   f&&!made[f.id]&&seg('llv','This LUT expects',[[0,'Video levels'],[1,'Data levels']]),
+   f&&!made[f.id]&&note('Blacks too dark or milky with an imported LUT? Try the other one.'),
+   seg('aft','Exposure tools measure',[[0,'Before the LUT'],[1,'After it']])
+  ]},
+ ()=>[
+  sw('gd','Guides'),sw('third','Thirds',1),sw('cross','Centre cross',1),sw('safe','Safe areas, 90 and 80 %',1),
+  (()=>{const r=seg('asp','Frame for',[[0,'Off'],...ASPECTS]);r.addEventListener('click',e=>{if(S.asp&&!S.gd){S.gd=1;changed()}});return r})(),
+  S.asp&&rng('dark','Darker outside',0,100,' %'),
+  seg('sq','De-squeeze',[[1,'Off'],...[1.25,1.33,1.5,1.6,1.8,2].map(v=>[v,v.toFixed(2).replace(/0$/,'')+'x'])]),
+  sw('mir','Mirror'),sw('ud','Upside down'),sw('whole','Show what is outside the recording')
+ ],
+ ()=>[
+  ...(fxOk?[
+   segs('Effect',[[0,'Off'],...FXS.map(k=>[k,TOOLS[k][0]])],S.fx,k=>{if(k&&k!=S.fx)toggle(k);else if(!k){S.fx=0;changed()}}),
+   ...({
+    long:()=>[seg('fxn','Pictures',[4,8,16,32,64].map(n=>[n,n])),note('','fxT')],
+    trail:()=>[note('Keeps the brightest of every place: stars, car lights, a torch.'),big('Start again',' ',()=>{if(fx)fx.again=1;dirty()},'fxA')],
+    night:()=>[seg('fxg','Stops brighter',[1,2,3,4,5].map(n=>[n,'+'+n])),note('Only this view gets brighter. Photos and recordings stay as the camera is set.')],
+    stack:()=>[note('Keeps the sharpest version of every place. Leave the camera still and turn the focus slowly from near to far.'),
+     can('focus')&&big(sweep?'Stop and go back':'Run the focus through',sweep?sweep.say:'To both sides as long as something gets sharper, then back',runFocus,'sweep'),
+     big('Start again',0,()=>{if(fx)fx.again=1;dirty()})],
+    ghost:()=>[big('Hold this picture',G[0]?'Takes the place of the '+(G[0].photo?'photo':'one that is held now'):0,()=>{keepGhost(0);changed()}),big('Choose a photo',0,()=>$('#pho').click()),
+     seg('gh','Shown as',[[0,'Half transparent'],[1,'Difference'],[2,'Outlines']]),rng('ghs','Strength',5,100,' %'),S.gh==1&&note('Black means: the same as in the picture that is held.')]
+   }[S.fx]||(()=>[]))()
+  ]:[note('The effects need WebGL 2, and this browser does not have it. Everything below works.')]),
+  sw('fm','Focus meter'),
+  S.fm&&faces&&sw('fme','Follow the eye',1),
+  S.fm&&note('Drag the box onto what has to be sharp. Turn the focus past the best value and back to it. A tap on the box forgets the best value.'),
+  sw('trg','Trigger',0,T.on),
+  ...(T.on?[
+   seg('trw','When',[[0,'Something moves'],[1,'It gets brighter']]),
+   can('photo')&&can('rec')&&seg('trd','Then',[['photo','Photo'],['rec','Record']]),
+   rng('trs','Sensitivity',1,10,''),
+   seg('trp','Pause after it',[[.5,'0.5 s'],[1,'1 s'],[2,'2 s'],[5,'5 s'],[10,'10 s']]),
+   big('Count from 0 again',' ',()=>{T.n=0;liveText()},'trT'),
+   note('It reacts about as late as the live picture arrives, so it suits things that stay a moment. This page has to stay open.')
+  ]:[]),
+  sw('tape','Keep the last 10 seconds'),
+  S.tape&&big('Look at the last 10 seconds','Go through the live pictures and save one',()=>{if(!rep)toggle('rep')})
+ ],
+ ()=>setsPage(),
+ ()=>[
+  big('Still as shown','with LUT, tools and guides',()=>still(2)),
+  big('Still with the LUT only',0,()=>still(1)),
+  big('Still as the camera sent it','the untouched JPEG',()=>still(0)),
+  canCopy()?big(copy?'Stop the preview copy':'Record a preview copy on this device','A small film of what this screen shows, without sound. It is not the file of the camera.',previewCopy)
+   :note('This browser cannot record a preview copy.')
+ ],
+ ()=>[
+  ...S.quick.map((q,i)=>{const s=mk('select');s.setAttribute('aria-label','Quick button '+(i+1));for(const id in TOOLS)if(id!='face'||faces||q==id){const o=mk('option','',TOOLS[id][0]);o.value=id;s.append(o)}s.value=q;s.onchange=()=>{S.quick[i]=s.value;changed()};return row('Quick button '+(i+1),s)}),
+  sw('info','Information line'),
+  seg('ang','Shutter as',[[0,'Time'],[1,'Angle']]),
+  seg('lv','The picture comes in',[[0,'Video levels'],[1,'Data levels']]),
+  note('Video levels fit when black in S-Log3 reads about 3 %. If it reads 9 %, choose data levels.'),
+  (document.fullscreenEnabled||document.webkitFullscreenEnabled)&&big('Full screen',0,()=>{const e=document.documentElement;if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}),
+  big('Keys on a computer',0,keys),
+  big(demo?'Leave the demo camera':'Try without a camera',0,()=>goDemo(!demo)),
+  big('Put all settings back',0,()=>{Object.assign(S,JSON.parse(JSON.stringify(DEF)),{tab:7});changed()})
+ ]
+];
+$('#file').onchange=e=>{importLuts([...e.target.files]);e.target.value=''};
+$('#pho').onchange=e=>{if(e.target.files[0])ghostPhoto(e.target.files[0]);e.target.value=''};
+ondragover=e=>e.preventDefault();
+ondrop=e=>{e.preventDefault();const f=[...e.dataTransfer.files];if(f[0]&&/^image/.test(f[0].type))ghostPhoto(f[0]);else if(f[0])importLuts(f)};
+
+let toastT=0;
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,4200)}
+
+const LINKS={mod:'Camera Wi-Fi',usb:'USB cable',wifi:'Wi-Fi remote',demo:'Demo camera'},infoEl=$('#info'),I={};
+for(const[k,c]of[['link',''],['mode','wide'],['format','cut'],['log',''],['lens','wide'],['busy','acc'],['gap','gap'],['af',''],['fx','acc'],['copy','acc'],['pic',''],['ms',''],['min',''],['bat','']]){I[k]=mk('i',c);infoEl.append(I[k])}
+function infoLine(){
+ const f=rate(),k=rep?'rep':fxKind(),live=now()-lastPic<1500,wide=innerWidth>=1000,s=st||{};
+ I.link.className=s.link=='demo'?'acc':'wide';
+ txt(I.link,s.link=='demo'?'Demo':LINKS[s.link]||'');
+ txt(I.mode,s.mode?(s.movie?'Movie ':'')+s.mode:'');
+ txt(I.format,s.format||'');
+ txt(I.log,CURVE[s.log]?CURVE[s.log].name:s.profile||'');
+ txt(I.lens,(s.lens||'')+(s.mm>0&&!/\d/.test(s.lens||'')?' '+s.mm+' mm':''));
+ txt(I.busy,s.busy=='writing'?'Writing to the card':'');
+ // the focus result of the camera: its green dot, hollow while it searches
+ I.af.className=s.af=='fail'?'no':'dot '+(s.af||'');I.af.setAttribute('aria-label',{ok:'in focus',search:'focusing',fail:'no focus'}[s.af]||'');
+ txt(I.af,{ok:wide?'In focus':'\xa0',search:wide?'Focusing':'\xa0',fail:'No focus'}[s.af]||'');
+ txt(I.fx,k?TOOLS[k][0]+({long:' '+span(),trail:fx?' '+hms((now()-fx.since)/1000):'',night:' +'+S.fxg}[k]||''):'');
+ txt(I.copy,copy?'Copy '+hms((now()-copy.t)/1000):'');
+ txt(I.pic,live&&f?Math.round(f)+(wide?' pictures/s':'/s'):'');txt(I.ms,live&&delay&&(demo||!sony)?Math.round(delay)+(wide?' ms delay':' ms'):'');
+ const min=s.min>=0,shots=s.shots>=0;
+ txt(I.min,min&&(s.movie||!shots)?s.min+' min':shots?s.shots+' photos':'');
+ I.min.classList.toggle('warn',min&&s.min<=3&&!!s.movie);
+ txt(I.bat,s.battery>=0?s.battery+' %':'');
+ I.bat.classList.toggle('warn',s.battery>=0&&s.battery<=10);
+ const go=['lens','mode','ms','pic','log','format'];
+ for(const k of go)I[k].hidden=false;
+ for(const k of go)if(infoEl.scrollWidth>infoEl.clientWidth)I[k].hidden=true;
+}
+setInterval(()=>{
+ const t=now();
+ for(const n in pend)if(t-pend[n].t>5000){delete pend[n];if(st&&st.set&&st.set[n])toast((NAMES[n]||n)+' stayed at '+label(n,st.set[n].v));ui()}
+ if(recWant!=null&&t-recAt>9000){toast(recWant?'The camera did not start to record. Check the card and the mode dial.':'The camera did not stop. Use its own button.');recWant=null;ui()}
+ while(times.length&&t-times[0]>2200)times.shift();
+ clock();infoLine();status();liveText();
+},250);
+
+// ---------- 10. Drawing a frame ----------
+let raf=0,count=0;
+const dirty=()=>{if(!raf)raf=requestAnimationFrame(frame)};
+function frame(){
+ raf=0;
+ let fresh=0;
+ if(next){
+  const o=pic;pic=next;next=null;fresh=1;count++;
+  const w=pic.img.width,h=pic.img.height,first=!o;
+  if(gl)putPic();
+  if(o&&o.img.close)o.img.close();
+  if(first||w!=pw||h!=ph){pw=w;ph=h;layout();ui()}
+  // the clocks of camera and page differ: the quickest picture so far shows by how much
+  const t=now();if(!rep)times.push(t);
+  if(pic.t&&!rep){const d=pic.at-pic.t;base=base==null?d:Math.min(d,base+.02);const q=t-pic.t-base+Math.min(rtt,400)/2;delay+=(q-delay)*(delay?.15:1)}
+ }
+ if(!pic)return;
+ const r=rect(),v=seen(r);
+ if(gl){
+  fxRun(fresh);
+  gl.viewport(0,0,cvs.width,cvs.height);gl.enable(gl.SCISSOR_TEST);gl.scissor(Math.round(v.x*dot),Math.round(cvs.height-(v.y+v.h)*dot),Math.round(v.w*dot),Math.round(v.h*dot));
+  paint([r.x*dot,cvs.height-r.y*dot,r.w*dot,-r.h*dot],dot,!clean,1);
+ }else{
+  const c=crop(),fx=!S.mir!=!S.ud;
+  flat.setTransform(1,0,0,1,0,0);flat.fillStyle='#000';flat.fillRect(0,0,cvs.width,cvs.height);
+  flat.save();flat.beginPath();flat.rect(v.x*dot,v.y*dot,v.w*dot,v.h*dot);flat.clip();
+  flat.translate((r.x+r.w/2)*dot,(r.y+r.h/2)*dot);flat.scale(fx?-1:1,S.ud?-1:1);
+  flat.drawImage(pic.img,c[0],c[1],c[2],c[3],-r.w*dot/2,-r.h*dot/2,r.w*dot,r.h*dot);flat.restore();
+ }
+ if(copy)copy.g.drawImage(cvs,v.x*dot,v.y*dot,v.w*dot,v.h*dot,0,0,copy.c.width,copy.c.height);
+ if(scopesDue||fresh&&(scopeMs<9||count%2)){scopesDue=0;scopes()}
+ if(!fresh)return;
+ readSpots();
+ const k=(S.face?pic.f.join():'')+'|'+(S.afb&&pic.f.cam?pic.f.cam.join():'');if(k!=hadFace){hadFace=k;lines()}
+ if(!rep){if(S.fm)measure();if(T.on)watch();
+  if(afShown=='ok'&&S.sh&&!frames&&!clean&&now()-sharpAt>150){sharpAt=now();sharp=sharpPlaces();over()}}
+}
+let hadFace='|';
+
+// ---------- 11. Fingers on the picture ----------
+let spots=[],pts=new Map,g0=null,pinch=null,tapT=0,lastTap=null;
+// from a place on the stage to parts of the whole JPEG, and back
+function toJpeg(x,y){
+ const r=rect(),c=crop();let a=(x-r.x)/r.w,b=(y-r.y)/r.h;const inside=a>=0&&b>=0&&a<=1&&b<=1;
+ if(!S.mir!=!S.ud)a=1-a;if(S.ud)b=1-b;
+ return[(c[0]+clamp(a,0,1)*c[2])/pw,(c[1]+clamp(b,0,1)*c[3])/ph,inside];
+}
+function toStage(px,py){
+ const r=rect(),c=crop();let a=(px*pw-c[0])/c[2],b=(py*ph-c[1])/c[3];
+ if(!S.mir!=!S.ud)a=1-a;if(S.ud)b=1-b;
+ return[r.x+a*r.w,r.y+b*r.h];
+}
+// zoom so that the place under the finger stays there
+function zoomTo(z,x,y,a,b){
+ const r=rect();if(a==null){a=(x-r.x)/r.w;b=(y-r.y)/r.h}
+ const lim=Math.max(2,6*crop()[2]/F.w*S.sq);z=clamp(z,1,lim);
+ zoom={z,x:(V.x+V.w/2-x)/(F.w*z)+a,y:(V.y+V.h/2-y)/(F.h*z)+b};
+ if(z<=1.02)zoom={z:1,x:.5,y:.5};
+ over();quickRow();dirty();
+}
+// 1:1 = one dot of the JPEG on one point of the screen; on a large screen the next whole number that really enlarges
+function loupe(x=V.x+V.w/2,y=V.y+V.h/2){
+ if(zoom.z>1.001)return zoomTo(1,x,y);
+ const fit=F.w/crop()[2]/S.sq;let k=1;while(k/fit<1.5)k++;
+ const r=rect();zoomTo(k/fit,V.x+V.w/2,V.y+V.h/2,clamp((x-r.x)/r.w,0,1),clamp((y-r.y)/r.h,0,1));
+}
+const one=mk('canvas');one.width=one.height=7;const og=one.getContext('2d',{willReadFrequently:true});
+// average of 7 x 7 dots around a place, in the way the exposure tools see it
+function meter(px,py){
+ og.drawImage(pic.img,clamp(Math.round(px*pw)-3,0,pw-7),clamp(Math.round(py*ph)-3,0,ph-7),7,7,0,0,7,7);
+ const d=measured(og.getImageData(0,0,7,7).data),s=[0,0,0];
+ for(let i=0;i<196;i+=4)for(let c=0;c<3;c++)s[c]+=d[i+c]/12495;
+ return[luma(...s),...s];
+}
+function readSpots(){
+ for(const s of spots){
+  const y=meter(s.x,s.y)[0],k=st&&st.log,c=CURVE[k];let t='';
+  if(c&&!(S.aft&&lutNow())){const n=stops(k,y);t=y>=c.clip?'clipped':n<-8?'black':(n>=0?'+':'')+n.toFixed(1)+' stops'}
+  txt(s.b.firstChild,Math.round(y*100)+' %');txt(s.b.lastChild,t);
+ }
+}
+function addSpot(x,y){
+ const e=mk('div','spot lift'),b=mk('button');b.append(mk('span'),mk('em'));e.append(b);
+ const s={x:0,y:0,e,b,pin:0};
+ b.setAttribute('aria-label','Pin or remove this measurement');
+ b.onclick=()=>{if(s.pin)drop(s);else{s.pin=1;clearTimeout(s.t);e.classList.add('pin')}};
+ spots.push(s);$('#marks').append(e);
+ for(const o of spots.filter(o=>o.pin).slice(0,-4))drop(o);
+ moveSpot(s,x,y);return s;
+}
+const drop=s=>{spots=spots.filter(o=>o!=s);s.e.remove()};
+function moveSpot(s,x,y){[s.x,s.y]=toJpeg(x,y);marks();readSpots()}
+function marks(){
+ for(const s of spots){const[x,y]=toStage(s.x,s.y),v=seen(rect());put(s.e,x,y);s.e.classList.toggle('low',y<100);s.e.hidden=clean||x<v.x-1||x>v.x+v.w+1||y<v.y-1||y>v.y+v.h+1;
+  s.b.style.marginLeft=clamp(x,58,stage.clientWidth-58)-x+'px'}
+ for(const id in BX){
+  const{e,l}=BX[id],[x,y,w,h]=boxOf(id),p=toStage(x-w/2,y-h/2),q=toStage(x+w/2,y+h/2),X=Math.min(p[0],q[0]),Y=Math.min(p[1],q[1]),W=Math.abs(q[0]-p[0]),H=Math.abs(q[1]-p[1]),v=seen(rect()),m=X+W/2,n=Y+H/2;
+  put(e,X,Y,W,H);e.hidden=clean||!!rep||!pic||m<v.x||m>v.x+v.w||n<v.y||n>v.y+v.h;
+  // the words stand below the box, above it, or inside when it fills the picture
+  l.style.left=clamp(m,70,stage.clientWidth-70)-X+'px';const up=Y-40>=v.y,low=Y+H+40<=v.y+v.h;l.style.top=(up&&(!low||id=='trg')?-38:low?H+8:H-42)+'px';
+ }
+}
+function touchFocus(x,y){
+ const[a,b,inside]=toJpeg(x,y);if(!inside)return;
+ const m=mk('div','fm');put(m,x,y);$('#marks').append(m);stage.dataset.af='';
+ cmd({c:'touch',x:a.toFixed(4),y:b.toFixed(4)},ok=>{if(ok)m.classList.add('ok');setTimeout(()=>m.remove(),ok?1400:200)});
+}
+function tap(x,y){
+ if(clean)return setClean(0);
+ if(open)return drawer(null);
+ const b=!rep&&BX[lastBox];
+ if(b){const p=toJpeg(x,y);if(!p[2])return;if(lastBox=='fm'&&S.fme){S.fme=0;changed()}S[b.k][0]=p[0];S[b.k][1]=p[1];moved(lastBox)}   // a tap puts the box there
+ else if(can('touch')&&S.tf&&!rep)touchFocus(x,y);
+ else setClean(1);
+}
+const at=e=>{const b=stage.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+stage.addEventListener('pointerdown',e=>{
+ if(e.target.closest('.flt,#split,.bx,#low,button')||e.button>0||!pic)return;
+ const p=at(e);pts.set(e.pointerId,p);
+ try{stage.setPointerCapture(e.pointerId)}catch(x){}
+ if(pts.size==1){
+  g0={p,t:now(),moved:0,zx:zoom.x,zy:zoom.y,spot:null};
+  g0.hold=setTimeout(()=>{if(!g0||g0.moved||clean||!toJpeg(...p)[2])return;clearTimeout(tapT);lastTap=null;g0.spot=addSpot(...g0.p)},380);
+ }else if(pts.size==2){
+  clearTimeout(g0&&g0.hold);if(g0){if(g0.spot)drop(g0.spot);g0.spot=null;g0.moved=1}
+  const[a,b]=[...pts.values()],r=rect(),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
+  pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:zoom.z,a:(x-r.x)/r.w,b:(y-r.y)/r.h};
+ }
+});
+stage.addEventListener('pointermove',e=>{
+ if(!pts.has(e.pointerId))return;
+ const p=at(e);pts.set(e.pointerId,p);
+ if(pinch&&pts.size>1){const[a,b]=[...pts.values()];zoomTo(pinch.z*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d,(a[0]+b[0])/2,(a[1]+b[1])/2,pinch.a,pinch.b);return}
+ if(!g0||pts.size>1)return;
+ const dx=p[0]-g0.p[0],dy=p[1]-g0.p[1];
+ if(g0.spot){moveSpot(g0.spot,...p);return}
+ if(!g0.moved&&Math.hypot(dx,dy)>8){g0.moved=1;clearTimeout(g0.hold)}
+ if(g0.moved&&zoom.z>1){zoom.x=g0.zx-dx/(F.w*zoom.z);zoom.y=g0.zy-dy/(F.h*zoom.z);over();dirty()}
+});
+const lift=e=>{
+ if(!pts.delete(e.pointerId))return;
+ if(pts.size){if(pts.size<2){pinch=null;if(g0){g0.p=[...pts.values()][0];g0.zx=zoom.x;g0.zy=zoom.y;g0.moved=1}}return}
+ const g=g0;g0=null;pinch=null;
+ if(!g)return;
+ clearTimeout(g.hold);
+ if(g.spot){const s=g.spot;s.e.classList.remove('lift');s.t=setTimeout(()=>{if(!s.pin)drop(s)},4000);return}
+ if(g.moved||e.type!='pointerup')return;
+ if(lastTap&&now()-lastTap.t<320&&Math.hypot(lastTap.p[0]-g.p[0],lastTap.p[1]-g.p[1])<40){clearTimeout(tapT);lastTap=null;loupe(...g.p);return}
+ lastTap={t:now(),p:g.p};tapT=setTimeout(()=>{lastTap=null;tap(...g.p)},clean?0:290);
+};
+stage.addEventListener('pointerup',lift);stage.addEventListener('pointercancel',lift);
+stage.addEventListener('wheel',e=>{e.preventDefault();if(pic&&!clean)zoomTo(zoom.z*Math.exp(-e.deltaY*(e.ctrlKey?.01:.002)),...at(e))},{passive:false});
+for(const n of['gesturestart','contextmenu','dblclick'])addEventListener(n,e=>{if(!e.target.closest('#sheet,input'))e.preventDefault()});
+// before/after line
+$('#split').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);e.target.onpointermove=m=>{const r=rect();S.sx=clamp((at(m)[0]-r.x)/r.w,.02,.98);save();over();dirty()}};
+$('#split').onpointerup=$('#split').onpointercancel=e=>e.target.onpointermove=null;
+// scopes and legend: drag to a corner, tap for another view, double tap for the size
+flt.forEach((e,i)=>{
+ let d=null,t=0;
+ e.onpointerdown=p=>{e.setPointerCapture(p.pointerId);d={x:p.clientX,y:p.clientY,m:0}};
+ e.onpointermove=p=>{if(!d)return;const x=p.clientX-d.x,y=p.clientY-d.y;if(Math.hypot(x,y)>7)d.m=1;if(d.m){e.style.transform='translate('+x+'px,'+y+'px)';e.style.zIndex=4}};
+ e.onpointercancel=()=>{d=null;e.style.transform=e.style.zIndex=''};
+ e.onpointerup=p=>{
+  const m=d&&d.m;d=null;e.style.transform=e.style.zIndex='';
+  if(m){const[x,y]=at(p),r=seen(F),c=(x>r.x+r.w/2?1:0)+(y>r.y+r.h/2?2:0),o=S.pos.indexOf(c);if(o>=0&&o!=i)S.pos[o]=S.pos[i];S.pos[i]=c;changed();return}
+  if(e==leg)return;
+  if(t){clearTimeout(t);t=0;S.big=S.big?0:1;changed();return}
+  t=setTimeout(()=>{t=0;const k=S.sc[i];if(k=='wave')S.wrgb^=1;else if(k=='hist')S.hrgb^=1;else if(k=='vec')S.vz=S.vz>3?1:S.vz*2;changed()},300);
+ };
+});
+
+// ---------- 11a. In focus: the sign and the sharp places ----------
+// By cable and over Sony's Wi-Fi the camera only says THAT it is in focus. Where: the fields of a grid with the finest detail for their contrast.
+let sharp=[],sharpAt=0,afShown='',afTill=0,afT=0;
+const hc=mk('canvas'),hg=hc.getContext('2d',{willReadFrequently:true}),NX=32;
+function afSign(f){
+ clearTimeout(afT);
+ if(f){afShown=f;afTill=now()+(f=='search'?0:700)}
+ else if(afShown&&now()<afTill){afT=setTimeout(()=>afSign(st&&st.af||''),afTill-now()+5);return}   // a short press can still be seen
+ else afShown='';
+ if(afShown!='ok'&&sharp.length){sharp=[];over()}
+ const e=$('#afs');e.className=afShown;txt(e,{ok:'In focus',search:'Focusing',fail:'No focus'}[afShown]||'');signPlace();dirty();
+}
+function signPlace(){const e=$('#afs');e.hidden=!afShown||clean||!pic;if(!e.hidden){const v=seen(rect());put(e,v.x+v.w/2,v.y+10)}}
+function sharpPlaces(){
+ const c=crop(0),W=Math.min(1024,Math.round(c[2]))&~31,q=W/NX,NY=Math.floor(W*c[3]/c[2]/q),H=NY*q,E=[[],[]],fw=c[2]/pw/NX,fh=c[3]/ph/(W*c[3]/c[2]/q);
+ if(q<8||NY<4)return[];
+ if(hc.width!=W||hc.height!=H){hc.width=W;hc.height=H}
+ hg.drawImage(pic.img,c[0],c[1],c[2],c[3]*H/(W*c[3]/c[2]),0,0,W,H);
+ const d=hg.getImageData(0,0,W,H).data,Y=new Int16Array(W*H);
+ for(let i=0,p=0;i<Y.length;i++,p+=4)Y[i]=d[p]+2*d[p+1]+d[p+2];                       // 0 to 1020
+ for(let n=0;n<NY;n++)for(let m=0;m<NX;m++){
+  let a=0,b=0,k=0;
+  for(let y=Math.max(4,n*q);y<Math.min(H-4,n*q+q);y++)for(let x=Math.max(4,m*q),i=y*W+x;x<Math.min(W-4,m*q+q);x++,i++){
+   const t=2*Y[i],u=t-Y[i-1]-Y[i+1],v=t-Y[i-W]-Y[i+W],r=t-Y[i-4]-Y[i+4],s=t-Y[i-4*W]-Y[i+4*W];a+=u*u+v*v;b+=r*r+s*s;k++}
+  E[0].push(a/k/16);E[1].push(b/k/16)}
+ // what flat fields show is noise
+ const low=E.map(l=>1.5*l.slice().sort((a,b)=>a-b)[l.length/5|0]),r=E[0].map((a,i)=>{const b=E[1][i]-low[1];return b>150?Math.max(0,a-low[0])/(b+60):0}),
+  best=r.filter(v=>v).sort((a,b)=>a-b),top=best[best.length*.9|0]||0;
+ if(top<.012)return[];
+ const F=i=>[c[0]/pw+(i%NX)*fw,c[1]/ph+(i/NX|0)*fh,fw,fh],good=r.map((v,i)=>[v,i]).filter(o=>o[0]>top*.45);
+ // a face with a sharp eye or a sharp face: its own frame, as on the camera
+ for(const eye of[1,0])for(const f of pic.f||[])if(!!f[4]==!!eye){
+  const hit=good.filter(o=>{const b=F(o[1]);return b[0]<f[0]+f[2]&&b[0]+b[2]>f[0]&&b[1]<f[1]+f[3]&&b[1]+b[3]>f[1]});
+  if(hit.length)return[f.slice(0,4)]}
+ const mid=o=>o[0]*(1-.35*Math.hypot((o[1]%NX+.5)/NX*2-1,((o[1]/NX|0)+.5)/NY*2-1));   // of equally sharp places the ones nearer the centre
+ return good.sort((a,b)=>mid(b)-mid(a)).slice(0,40).map(o=>{const b=F(o[1]);return[b[0]+b[2]*.08,b[1]+b[3]*.08,b[2]*.84,b[3]*.84]});
+}
+
+// ---------- 11b. Watching a place: focus meter and trigger ----------
+const BX={},FM={v:0,best:0,low:0,at:null},T={on:0,n:0,ref:null,learn:0,till:0,noise:0,last:0};let lastBox='';   // a tap goes to the box used last
+const boxOf=id=>id=='fm'&&FM.at?FM.at.b:S[BX[id].k];
+const moved=id=>{if(id=='fm')FM.best=FM.low=0;else T.learn=6;save();marks()};
+function boxes(){
+ for(const[id,k,on]of[['fm','fmb',S.fm],['trg','trb',T.on]]){
+  if(!on){if(BX[id]){BX[id].e.remove();delete BX[id]}continue}
+  if(BX[id])continue;
+  const e=mk('div','bx'),l=mk('div');let d=null;
+  l.append(mk('b'),mk('em'),mk('i'));e.append(l);$('#marks').append(e);BX[id]={e,l,k};lastBox=id;
+  // drag the box, or its corner for the size; a tap on it forgets the best value
+  e.onpointerdown=p=>{e.setPointerCapture(p.pointerId);const r=e.getBoundingClientRect();lastBox=id;d={p:toJpeg(...at(p)),b:boxOf(id).slice(),z:p.clientX>r.right-18&&p.clientY>r.bottom-18&&p.clientY<r.bottom+18,x:p.clientX,y:p.clientY,m:0}};
+  e.onpointermove=p=>{
+   if(!d||!d.m&&Math.hypot(p.clientX-d.x,p.clientY-d.y)<5)return;
+   const q=toJpeg(...at(p)),b=S[k],c=crop(0);
+   if(!d.m){d.m=1;b.splice(0,4,...d.b);if(id=='fm'&&S.fme){S.fme=0;FM.at=null;changed()}}
+   if(d.z){b[2]=clamp(2*Math.abs(q[0]-b[0]),.04,1);b[3]=clamp(2*Math.abs(q[1]-b[1]),.05,1)}
+   else{b[0]=clamp(d.b[0]+q[0]-d.p[0],c[0]/pw,(c[0]+c[2])/pw);b[1]=clamp(d.b[1]+q[1]-d.p[1],c[1]/ph,(c[1]+c[3])/ph)}
+   moved(id);
+  };
+  e.onpointerup=e.onpointercancel=()=>{if(d&&!d.m)moved(id);d=null};
+ }
+}
+const wc=mk('canvas'),wg=wc.getContext('2d',{willReadFrequently:true});wc.width=wc.height=256;
+// how much fine detail lies around a place of the JPEG: 0 for a smooth wall, most when it is in focus
+function detail(x,y,w,h){
+ const W=clamp(Math.round(w*pw),16,256),H=clamp(Math.round(h*ph),16,256);
+ wg.drawImage(pic.img,clamp(Math.round(x*pw-W/2),0,pw-W),clamp(Math.round(y*ph-H/2),0,ph-H),W,H,0,0,W,H);
+ const d=wg.getImageData(0,0,W,H).data,Y=p=>d[p]+2*d[p+1]+d[p+2],R=W*4;let s=0,m=0;
+ for(let j=1;j<H-1;j++)for(let i=1,p=j*R+4;i<W-1;i++,p+=4){const c=Y(p),a=2*c-Y(p-4)-Y(p+4),b=2*c-Y(p-R)-Y(p+R);s+=Math.max(0,a*a+b*b-1600);m+=c}
+ const n=(W-2)*(H-2);return 250*Math.sqrt(s/n)/(m/n+80);
+}
+function measure(){
+ if(!S.fme||!faces)FM.at=null;
+ else{
+  // the eye of the largest face, else the face; an eye that is lost for a moment stays where it was
+  const f=pic.f,a=f[0]&&(!f[0][4]&&f[1]&&f[1][4]?f[1]:f[0]),o=FM.at,t=now();
+  if(a&&(a[4]||!o||!o.eye||t-o.t>700)){
+   const b=[a[0]+a[2]/2,a[1]+a[3]/2,a[4]?Math.max(a[2]*1.5,.04):a[2]*.7,a[4]?Math.max(a[3]*2,.06):a[3]*.7];
+   if(!o||o.eye!=a[4]||Math.hypot(b[0]-o.b[0],b[1]-o.b[1])>.15)FM.best=FM.low=0;
+   FM.at={b,eye:a[4],t};marks();
+  }
+ }
+ const v=detail(...boxOf('fm')),{e,l}=BX.fm;
+ FM.v+=(v-FM.v)*(FM.best?.5:1);FM.best=Math.max(FM.best,FM.v);if(FM.v<FM.best*.85)FM.low=1;
+ txt(l.children[0],String(Math.round(FM.v)));txt(l.children[1],FM.best<3?'no detail here':'best '+Math.round(FM.best));
+ l.children[2].style.setProperty('--p',100*FM.v/Math.max(FM.best,3)+'%');
+ e.classList.toggle('hit',!!FM.low&&FM.v>FM.best*.96);   // back at the best place after having been past it
+}
+// what the trigger does: the chosen thing, or what the camera offers
+const trDo=()=>can(S.trd)?S.trd:['photo','rec'].find(can);
+function trigger(){
+ if(!T.on&&!trDo())return toast('The camera offers neither photo nor recording right now');
+ T.on=T.on?0:1;T.n=T.till=T.noise=0;T.ref=null;T.learn=8;
+}
+// 16 x 16 fields of the box against their own recent past
+function watch(){
+ const t=now(),[x,y,w,h]=S.trb,{e,l}=BX.trg,c=new Float32Array(256);
+ wg.drawImage(pic.img,(x-w/2)*pw,(y-h/2)*ph,w*pw,h*ph,0,0,64,64);
+ const d=wg.getImageData(0,0,64,64).data;
+ for(let i=0;i<4096;i++)c[(i>>8)*16+(i>>2&15)]+=(d[i*4]+2*d[i*4+1]+d[i*4+2])/64;
+ if(t-T.last>700||Object.keys(pend).length)T.learn=Math.max(T.learn,4);   // the live picture was away, or is about to change
+ T.last=t;
+ if(!T.ref)T.ref=c;
+ const q=c.map((v,i)=>v-T.ref[i]),m=S.trw?0:q.reduce((a,b)=>a+b)/256,act=q.map(v=>S.trw?v:Math.abs(v-m)).sort().slice(-8).reduce((a,b)=>a+b)/8,
+  lim=2.5*1.38**(10-S.trs)+1.5*T.noise,rest=t<T.till,learn=T.learn>0,part=clamp(act/lim,0,1);
+ if(rest)T.ref=c;
+ else if(learn){T.learn--;T.noise=Math.min(6,Math.max(T.noise*.7,act));T.ref=T.ref.map((v,i)=>v+q[i]*.5)}
+ else if(act>lim){
+  T.ref=c;
+  if(!(lab&&lab.run&&lab.run.phase!='merge')){
+   T.till=t+S.trp*1000;
+   if(trDo()=='photo')cmd({c:'photo'},ok=>{if(ok)T.n++});
+   else if(trDo()&&!st.rec&&recWant==null){record();T.n++}
+  }
+ }else{T.noise+=(clamp(act,0,6)-T.noise)*.03;T.ref=T.ref.map((v,i)=>v+q[i]*.25)}
+ txt(l.children[0],'Trigger');txt(l.children[1],learn&&!rest?'learning':rest?'pause':T.n?T.n+(T.n>1?' times':' time'):'watching');
+ l.children[2].style.setProperty('--p',100*part+'%');e.classList.toggle('hit',rest);
+}
+
+// ---------- 11c. The last ten seconds ----------
+let tape=[],tapeB=0,rep=null;   // JPEGs as they came, at most 60 MB; rep = they are being looked at
+function keep(b,at,f,n){
+ if(!S.tape){tape=[];tapeB=0;return}
+ if(rep)return;
+ tape.push({b,at,f,n});tapeB+=b.size;
+ while(at-tape[0].at>1e4||tapeB>6e7&&tape[1])tapeB-=tape.shift().b.size;
+}
+function replay(on){
+ if(on&&tape.length<3)return toast(S.tape?'No pictures have been kept yet':'"Keep the last 10 seconds" is off, see Tools, Live');
+ rep=on?{l:tape.slice(),i:0,seen:-1}:null;
+ const h=$('#rep');h.hidden=!on;
+ if(!on)return;
+ const s=mk('input'),a=mk('button','','Save'),b=mk('button','','Live');
+ s.type='range';s.min=0;s.max=rep.l.length-1;s.setAttribute('aria-label','Earlier or later');s.oninput=()=>seek(+s.value);
+ a.onclick=()=>offer(rep.l[rep.i].b,'a7-live-picture_'+stamp()+'.jpg');b.onclick=()=>toggle('rep');
+ h.replaceChildren(s,mk('output'),a,b);seek(rep.l.length-1);
+}
+async function seek(i){
+ const r=rep,h=$('#rep');r.i=clamp(i,0,r.l.length-1);
+ h.children[0].value=r.i;txt(h.children[1],((r.l[r.l.length-1].at-r.l[r.i].at)/1000).toFixed(1)+' s ago');
+ if(r.busy)return;
+ r.busy=1;
+ while(rep==r&&r.seen!=r.i){
+  const j=r.i,p=r.l[j];r.seen=j;
+  try{const img=await decode(p.b);if(rep==r)show({img,blob:p.b,t:0,at:p.at,f:p.f});else if(img.close)img.close()}catch(e){}
+ }
+ r.busy=0;
+}
+
+// ---------- 11d. Two things the app does by itself ----------
+let ettr=null,sweep=null;
+// exposure settings as stops; null when it is not a fixed value
+const inStops=(n,v)=>{const x=n=='shutter'?Math.log2(secs(v)):n=='iso'?Math.log2(v):parseFloat(v);return isFinite(x)?x:null};
+// what can make the picture brighter: the shutter, else ISO; where the camera exposes by itself first its correction
+const knob=()=>{const s=st&&st.set||{};return(/^[ASP]/.test(st&&st.mode)?['ev','iso','shutter']:['shutter','iso','ev']).find(n=>s[n]&&s[n].rw&&inStops(n,s[n].v)!=null)||''};
+// part of the recorded picture that is at its limit in one colour, stops that are free above the rest, mean level
+function clipping(){
+ const d=sample(1),c=CURVE[st.log],top=(c?c.clip:.99)*255,h=new Uint32Array(256),all=SW*SH;let sum=0,over=0,n=0,i=255;
+ for(let p=0;p<d.length;p+=4){const m=Math.max(d[p],d[p+1],d[p+2]);h[m]++;sum+=m;if(m>=top)over++}
+ while(i>1&&n+h[i]<.003*all)n+=h[i--];
+ return{p:over/all,free:c?stops(st.log,top/255)-stops(st.log,i/255):2.2*Math.log2(top/i),mean:sum/all};
+}
+// Exposing to the right: brighter until just under 0.3 % of the picture clip
+async function brightest(){
+ if(ettr&&ettr.on){ettr.stop=1;return}
+ const n=knob();if(!n||sweep)return;
+ if(rep)toggle('rep');
+ const me=ettr={on:1,say:'...'},from=st.set[n].v,here=()=>st.set[n].v,word=v=>(n=='iso'?'ISO ':n=='ev'?'EV ':'')+label(n,v),pc=x=>(100*x).toFixed(1)+' %';
+ let good=null,bad=null,up=1,left=20,same=0,mean=null,leap=0,net=0;
+ const list=()=>st.set[n].o.filter(v=>inStops(n,v)!=null).sort((a,b)=>inStops(n,a)-inStops(n,b));
+ // changes the value, waits until the camera confirms it and for new pictures
+ const go=async(v,by)=>{
+  const old=here();left--;
+  if(v!=null)setVal(n,v);else stepVal(n,by*up);
+  if(!await till(()=>st.set[n]&&(v!=null?here()===v:here()!==old),5500))return 0;
+  if(v==null&&(inStops(n,here())-inStops(n,old))*by<0)up=-up;   // this camera counts the other way
+  net+=by||0;await nap(300);const c=count;await till(()=>count>c+2,3000);return 1;
+ },home=async()=>{if(st.set[n].rw==1)return go(from);while(net&&await go(null,net>0?-1:1));};
+ changed();
+ while(!me.end){
+  const s=st.set[n],v=here(),x=inStops(n,v),c=clipping(),l=s.rw==1?list():null,i=l?l.indexOf(v):0;
+  me.say=word(v)+', '+pc(c.p)+' at the limit';panelText('#ettr',me.say);
+  same=mean!=null&&Math.abs(c.mean-mean)<.5&&c.p<.5?same+1:0;mean=c.mean;
+  if(c.p<.003)good=l?i:x;else bad=l?i:x;
+  let to=null,by=0;
+  if(me.stop){me.end='Stopped at '+word(v)+'.';break}
+  if(same>1){await home();me.end='The picture stays equally bright. Set ISO to a fixed value, and "Live View Display" in the camera to "Setting Effect ON".';break}
+  if(c.p<.003){
+   if(l?bad!=null&&bad<=i+1:bad!=null){me.end='As bright as possible with '+word(v)+': '+pc(c.p)+' of the picture is at the limit, one step more would be too much.';break}
+   if(l&&i==l.length-1){me.end=word(v)+' is the brightest there is, '+pc(c.p)+' of the picture is at the limit.';break}
+   if(l){let j=i+1;if(bad!=null)j=i+(bad-i>>1);else while(j<l.length-1&&inStops(n,l[j+1])-x<=c.free)j++;to=l[j]}else by=1;
+  }else{
+   if(l&&i==0){await home();me.end='Even with '+word(v)+', '+pc(c.p)+' of the picture is at the limit, probably a lamp or the sun. Back at '+word(from)+'.';break}
+   if(l){leap=leap?leap*2:c.p>.05?6:c.p>.015?3:1;to=l[good!=null?good>=i-1?good:good+(i-good>>1):Math.max(0,i-leap)]}else by=-1;
+  }
+  if(!left){me.end='Stopped after 20 steps at '+word(v)+'.';break}
+  if(!await go(to,by)){me.end=l||here()!=v?'The camera did not take '+(to?word(to):'the next step')+'.':word(v)+' is the end of the scale, '+pc(c.p)+' of the picture is at the limit.';break}
+ }
+ me.on=0;me.say=me.end;toast(me.end);changed();
+}
+// Runs the focus to both sides as long as something gets sharper, then back to where it was. The camera does not tell where the
+// lens stands, so the way back ends where the picture looks as at the beginning.
+async function runFocus(){
+ if(sweep){sweep.stop=1;return}
+ if(ettr&&ettr.on)return;
+ if(rep)toggle('rep');
+ const me=sweep={say:'nearer'};if(fx)fx.again=1;changed();
+ const look=()=>{const c=crop(0),o=[];for(let i=0;i<24;i++)o.push(detail((c[0]+(i%6+.5)*c[2]/6)/pw,(c[1]+((i/6|0)+.5)*c[3]/4)/ph,c[2]/6/pw,c[3]/4/ph));return o};
+ const pics=async n=>{const c=count;await till(()=>count>=c+n,2500)},step=async by=>{if(me.stop||!await ask({c:'focus',by}))return null;await nap(70);await pics(3);return look()};
+ await pics(1);const first=look();await pics(2);
+ const far=t=>t.reduce((s,v,i)=>s+Math.abs(v-first[i]),0),near=2*far(look())+.03*first.reduce((a,b)=>a+b)+1,best=first.slice();
+ // until nothing got sharper for four steps
+ const run=async(by,free)=>{let n=0,idle=0,t;while(idle<4&&n<free+30&&(t=await step(by))){n++;const b=t.some((v,i)=>v>best[i]*1.05+1);t.forEach((v,i)=>best[i]=Math.max(best[i],v));idle=b||n<=free?0:idle+1}return n};
+ const a=await run(-2,0);me.say='farther';const b=await run(2,a),pos=b-a,back=pos>0?-2:2;
+ me.say='back';me.stop=0;panelText('#sweep',me.say);
+ let i=0,hit=!pos,t;
+ while(!hit&&i<Math.abs(pos)+5&&(t=await step(back))){i++;hit=far(t)<=near}
+ if(!hit&&t)for(i=0;i<5;i++)await step(-back);
+ sweep=null;changed();
+}
+
+// ---------- 12. Stills, preview copy, keys, screen on ----------
+const stamp=()=>{const d=new Date,p=v=>String(v).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())};
+let sheetUrl='';
+function sheet(...e){const s=$('#sheet');if(sheetUrl)URL.revokeObjectURL(sheetUrl);sheetUrl='';s.className='';s.replaceChildren(...e);s.hidden=!e.length}
+function offer(blob,name,film){
+ const url=URL.createObjectURL(blob),m=mk(film?'video':'img'),a=mk('a','b','Save'),c=mk('button','b','Close'),b=mk('div','btns');
+ m.src=url;if(film){m.controls=m.playsInline=true}
+ a.href=url;a.download=name;c.onclick=()=>sheet();b.append(a,c);
+ sheet(m,mk('p','',film?'Preview copy of this screen, not the file of the camera.':'On a phone you can also hold a finger on the picture to save it.'),b);sheetUrl=url;
+}
+// 0 = JPEG of the camera, 1 = with LUT, 2 = as shown
+function still(kind){
+ if(!pic)return;
+ if(!kind||!gl)return offer(pic.blob,'a7-camera-picture_'+stamp()+'.jpg');
+ const c=crop(),k=mk('canvas'),w=k.width=Math.round(c[2]*S.sq),h=k.height=Math.round(c[3]),g=k.getContext('2d');
+ g.putImageData(grab(w,h,kind>1,1),0,0);
+ if(kind>1)guides(g,{x:0,y:0,w,h},w/900);
+ k.toBlob(b=>offer(b,'a7-still_'+stamp()+'.jpg'),'image/jpeg',.95);
+}
+let copy=null;
+const canCopy=()=>!!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream);
+function previewCopy(){
+ if(copy){copy.m.stop();return}
+ if(!pic)return;
+ const v=seen(rect()),c=mk('canvas');c.width=1280;c.height=Math.round(640*v.h/v.w)*2;
+ const type=['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),g=c.getContext('2d',{alpha:false}),parts=[];
+ try{
+  const m=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:8e6});
+  m.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+  m.onstop=()=>{copy=null;offer(new Blob(parts,{type:m.mimeType}),'a7-preview-copy_'+stamp()+(/mp4/.test(m.mimeType)?'.mp4':'.webm'),1);changed()};
+  m.start(1000);copy={m,c,g,t:now()};dirty();changed();
+ }catch(e){toast('This browser cannot record a preview copy')}
+}
+const KEYS=[['R','record'],['Space','photo'],['F','false colour'],['Z','zebra'],['P','focus peaking'],['L','LUT on or off'],['1 to 9','choose a LUT'],['W','waveform'],['V','vectorscope'],['H','histogram'],['G','guides'],['X','loupe'],['D','faces'],['M','focus meter'],['E','long exposure'],['K','light trails'],['N','night view'],['A','all in focus'],['O','ghost'],['B','last 10 seconds'],['C','clean picture'],['T','tools'],['?','this list']];
+function keys(){const d=mk('dl'),c=mk('button','b','Close');for(const[k,t]of KEYS)d.append(mk('dt','',k),mk('dd','',t));c.onclick=()=>sheet();sheet(d,c)}
+const KEYMAP={f:'fc',z:'zeb',p:'pk',l:'lut',w:'wave',v:'vec',h:'hist',g:'gd',x:'loupe',d:'face',m:'fm',e:'long',k:'trail',n:'night',a:'stack',o:'ghost',b:'rep'};
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT)$/.test(e.target.tagName)&&e.target.type!='range'||locked)return;
+ const k=e.key.toLowerCase();
+ if(k=='escape'){if(!$('#sheet').hidden)sheet();else if(clean)setClean(0);else if(open)drawer(null);else showPanel(0);return}
+ if(rep&&/^arrow(left|right)$/.test(k)){e.preventDefault();seek(rep.i+(k=='arrowleft'?-1:1));return}
+ if(open&&(k=='arrowleft'||k=='arrowright')&&st.set[open]){e.preventDefault();stepVal(open,k=='arrowleft'?-1:1);return}
+ if(e.repeat)return;
+ if(k==' '){e.preventDefault();photo()}
+ else if(k=='r')record();
+ else if(k=='c')setClean(!clean);
+ else if(k=='t')showPanel();
+ else if(k=='?')keys();
+ else if(k>='1'&&k<='9'&&k.length==1){const l=[...BUILT.map(b=>b[0]),...luts.map(l=>l.id)][k-1];if(l&&gl){S.lut=S.lut&&S.ln==l?0:1;S.ln=l;changed()}}
+ else if(KEYMAP[k])toggle(KEYMAP[k]);
+});
+// Keep the screen on. Over plain http there is no Wake Lock; there a tiny film does it. Safari counts it only
+// when it has a sound track and is not muted, so it gets a silent one. Both ways need a first touch.
+let awake=0,film=null;
+function stayAwake(){
+ if(awake)return;
+ awake=1;
+ if(navigator.wakeLock){navigator.wakeLock.request('screen').then(l=>l.addEventListener('release',()=>awake=0),()=>awake=0);return}
+ if(!film){
+  const c=mk('canvas');if(!c.captureStream)return;
+  c.width=c.height=16;const g=c.getContext('2d'),t=c.captureStream(2);let n=0;
+  film=mk('video');film.playsInline=true;film.setAttribute('playsinline','');
+  try{film.sound=new(window.AudioContext||window.webkitAudioContext)();film.sound.createMediaStreamDestination().stream.getTracks().forEach(x=>t.addTrack(x))}catch(e){film.muted=true}
+  setInterval(()=>{g.fillStyle=n++&1?'#000':'#010101';g.fillRect(0,0,16,16)},500);
+  film.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+  film.srcObject=t;document.body.append(film);
+ }
+ if(film.sound)film.sound.resume();
+ film.play().catch(()=>awake=0);
+}
+addEventListener('pointerup',stayAwake);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){const a=$('#af');if(a)a.up()}else{lastPic=Math.max(lastPic,now()-600);wakeUp();if(film||navigator.wakeLock){awake=0;stayAwake()}dirty()}});
+addEventListener('resize',()=>{layout();status();infoLine();if(wheel)centre()});
+if(window.ResizeObserver)new ResizeObserver(()=>layout()).observe(stage);
+// the icon for the home screen, drawn here to save space
+{const c=mk('canvas');c.width=c.height=180;const g=c.getContext('2d');g.fillStyle='#0c0c0c';g.fillRect(0,0,180,180);g.strokeStyle='#dedede';g.lineWidth=7;g.beginPath();
+ for(const[x,y]of[[1,1],[-1,1],[1,-1],[-1,-1]]){const X=90-x*56,Y=90-y*40;g.moveTo(X+x*24,Y);g.lineTo(X,Y);g.lineTo(X,Y+y*20)}
+ g.stroke();g.fillStyle='#e8352e';g.beginPath();g.arc(90,90,17,0,7);g.fill();
+ for(const r of['icon','apple-touch-icon']){const l=$('link[rel='+r+']')||mk('link');l.rel=r;l.href=c.toDataURL();document.head.append(l)}}
+
+// ---------- 12b. Photo sets ----------
+// The Mac app directs the camera and merges (SETS.md); this shows it. Without such an app there is no tab "Sets".
+let lab=null,labKey='',labNew=null,labLast=0,resOpen=null,queue=Promise.resolve();const thumbs={},redo={};
+const PHASE={prepare:'Getting ready',shoot:'Taking the photos',wait:'Waiting for you',merge:'Merging the photos'};
+const runMode=()=>lab&&lab.run&&lab.modes.find(m=>m.id==lab.run.mode);
+async function labLoop(own){
+ let v=0;
+ while(own==run&&!st)await nap(200);   // first see who is there: the camera itself and the demo have no sets
+ while(own==run&&!demo&&!sony){
+  await ready();
+  try{
+   const t=now();
+   await api('/api/lab/state?after='+v,12000,async r=>{
+    if(!r.ok)throw r.status;
+    const j=await r.json();if(own!=run)return;
+    if(v&&j.v===v){if(now()-t<100)await nap(250);return}
+    v=j.v||0;labState(j);
+   });
+  }catch(e){if(own!=run)return;if(e===404){labState(null);return}v=0;await nap(e===401?300:2000)}
+ }
+}
+function labState(j){
+ const old=lab,was=old&&old.run;lab=j;
+ if(j){
+  j.modes=j.modes||[];j.done=j.done||[];
+  const r=j.run,m=runMode(),d=j.done[0];
+  // the last photo's live picture as a ghost: taken at "Next photo", or when the camera released by itself
+  if(r&&m&&m.ghost&&was&&was.id==r.id&&r.shot>was.shot&&!(G[1]&&G[1].fresh))keepGhost(1);
+  if(G[1])G[1].fresh=0;
+  if(!r&&G[1]){gl.deleteTexture(G[1].x);G[1]=null;dirty()}
+  if(old&&d&&!old.done.some(o=>o.id==d.id&&o.time==d.time&&o.text==d.text)){labNew=d;labLast=d.id;resOpen=null;setTimeout(()=>{if(labNew==d){labNew=null;runLine()}},d.bad?3e4:15e3)}
+  if(r)labNew=null;
+  for(const k in thumbs)if(!j.done.some(d=>thumbKey(d)==k)){thumbs[k].then(URL.revokeObjectURL,()=>{});delete thumbs[k]}
+ }
+ const key=j?JSON.stringify([j.merge,j.local,j.why,j.modes,j.done,!!j.run]):'';
+ if(key!=labKey){labKey=key;if(app.classList.contains('pan')&&(S.tab==5||!j!=!old))panel()}
+ runLine();
+}
+async function labDo(o,ms=9000){
+ let a;
+ try{a=await api('/api/lab/do',ms,r=>{if(!r.ok)throw r.status;return r.json()},form(o))}catch(e){a={ok:0,why:e===401?'Enter the PIN first':'The app did not answer'}}
+ if(!a.ok)toast(a.why||'That did not work');
+ return a.ok;
+}
+async function nextPhoto(){
+ const m=runMode();
+ if(m&&m.ghost){keepGhost(1);if(G[1])G[1].fresh=1}
+ if(!await labDo({c:'next'})&&G[1])G[1].fresh=0;
+}
+// the line on the picture, and the same with large buttons in the tab
+function runLine(){
+ const r=lab&&lab.run,d=labNew,tab=app.classList.contains('pan')&&S.tab==5,line=$('#run'),was=line.hidden;
+ line.hidden=!r&&!d;
+ for(const[h,full]of[[line,0],[$('#job'),1]])if(h){
+  const key=r?[r.id,r.phase,r.finish,tab].join():d&&!full?'done'+d.id:'';
+  if(h.key!=key){
+   h.key=key;h.textContent='';h.className=full&&r?'job':'';
+   if(!key)continue;
+   const t=mk('div','t'),p=mk('p'),m=runMode(),b=!r?[[d.bad?'':'Look',()=>{labNew=null;runLine();enlarge(d)}],['Close',()=>{labNew=null;runLine()}]]:
+    [[r.phase=='wait'&&(!m||m.tap)?'Next photo':'',nextPhoto],[r.finish?'Finish':'',()=>labDo({c:'finish'})],['Stop',()=>labDo({c:'stop'})]];
+   t.append(mk('b'),mk('span'));h.append(t);if(full)h.append(p);
+   const s=full?mk('div','seg'):h;
+   if(full||!r||!tab)for(const[n,f]of b)if(n){const e=mk('button','',n);e.onclick=f;s.append(e)}
+   if(full)h.append(s);if(r)h.append(mk('div','bar'));
+  }
+  if(!key)continue;
+  const t=h.firstChild,b=h.querySelector('.bar');
+  txt(t.firstChild,r?r.title||r.mode:d.title);txt(t.lastChild,r?full?PHASE[r.phase]||'':r.text||PHASE[r.phase]||'':d.bad?d.text:'is ready');
+  if(full)txt(h.children[1],r.text||'');
+  if(b){b.classList.toggle('q',r.part<0);b.style.setProperty('--p',100*clamp(r.part,0,1)+'%')}
+ }
+ if(was!=line.hidden)layout();
+}
+// the chosen options, or the ones the app proposes
+const picked=(o,v)=>Object.fromEntries((o||[]).map(q=>[q.k,(q.o||[]).some(x=>x[0]==v[q.k])?v[q.k]:q.v]));
+const optRows=(o,v)=>(o||[]).filter(q=>q.o&&q.o.length>1).map(q=>{
+ const n=picked([q],v)[q.k],set=x=>{v[q.k]=x;changed()};
+ if(q.o.length<7&&q.o.every(x=>String(x[1]).length<16))return segs(q.t,q.o,n,set);
+ const s=mk('select');s.setAttribute('aria-label',q.t);for(const[x,l]of q.o){const e=mk('option','',l);e.value=x;s.append(e)}s.value=n;s.onchange=()=>set(s.value);return row(q.t,s);
+});
+// pictures come one after the other, so that the live picture keeps its connections
+const pull=(q,ms=3e4)=>{const p=queue.then(()=>api('/api/lab/'+q,ms,r=>{if(!r.ok)throw r.status;return r.blob()}));queue=p.catch(()=>{});return p};
+const thumbKey=d=>d.id+' '+d.time+' '+d.text;
+function thumb(d){
+ const k=thumbKey(d),i=mk('img');i.alt='';
+ (thumbs[k]=thumbs[k]||pull('picture?id='+d.id+'&w=320').then(b=>URL.createObjectURL(b))).then(u=>i.src=u,()=>{delete thumbs[k];i.hidden=true});
+ return i;
+}
+function saveSet(d){
+ if(d.film){const a=mk('a');a.href='/api/lab/picture?id='+d.id;a.download='';document.body.append(a);a.click();a.remove();return}
+ toast('Fetching the picture');
+ pull('picture?id='+d.id,3e5).then(b=>offer(b,'a7-'+d.mode+'_'+stamp()+'.jpg'),()=>toast('The picture could not be fetched'));
+}
+function setsPage(){
+ const job=mk('div'),e=[job],r=lab.run;job.id='job';
+ const button=(t,f,go)=>{const b=big(t,0,f);if(go)b.classList.add('go');b.disabled=!!r;return b};
+ if(!lab.merge)e.push(note(lab.why||'The photos are taken and kept, but they cannot be merged here.'));
+ // the newest result stands above the kinds of sets, open when it has just been made; the older ones follow at the end
+ const fin=d=>{
+  const e=[],on=resOpen==null?d.id==labLast:resOpen==d.id,b=mk('button','md'+(on?' on':'')),s=mk('span','',d.title);
+  s.append(mk('small','',d.time+(d.n?', '+d.n+' photos':'')));if(!d.bad)b.append(thumb(d));b.append(s);b.setAttribute('aria-expanded',on);
+  b.onclick=x=>{if(x.target.tagName=='IMG')return enlarge(d);resOpen=on?-1:d.id;changed()};e.push(b);
+  if(!on)return e;
+  const i=mk('div','in'),v=redo[d.id]=redo[d.id]||{},g=mk('div','seg');
+  i.append(note(d.text));
+  for(const[t,f]of[!d.bad&&['Save',()=>saveSet(d)],!d.bad&&lab.local&&['Show in the Finder',()=>labDo({c:'show',id:d.id})],d.depth&&!d.bad&&['Choose what is sharp',()=>enlarge(d,1)]].filter(Boolean)){const b=mk('button','',t);b.onclick=f;g.append(b)}
+  if(g.firstChild)i.append(g);
+  if(lab.merge&&d.opt&&d.opt.length)i.append(...optRows(d.opt,v),button('Merge again',()=>labDo({c:'again',id:d.id,...picked(d.opt,v)})));
+  e.push(i);return e;
+ };
+ if(lab.done.length)e.push(mk('h2','','Finished'),...fin(lab.done[0]),mk('h2','','New set'));
+ for(const m of lab.modes){
+  const on=S.mode==m.id,b=mk('button','md'+(on?' on':'')),s=mk('span','',m.title);
+  s.append(mk('small','',m.text));b.append(s);b.dataset.m=m.id;b.setAttribute('aria-expanded',on);b.onclick=()=>{S.mode=on?'':m.id;changed()};e.push(b);
+  if(!on)continue;
+  const i=mk('div','in'),v=S.lab[m.id]=S.lab[m.id]||{};
+  i.append(...optRows(m.opt,v));
+  if(!m.shoot&&m.why)i.append(note(m.why));
+  if(m.shoot)i.append(button('Start',()=>labDo({c:'start',mode:m.id,...picked(m.opt,v)}),1));
+  if(lab.local&&lab.merge)i.append(button('Merge photos from the card or a folder',()=>labDo({c:'open',mode:m.id,...picked(m.opt,v)},6e5)));
+  e.push(i);
+ }
+ if(lab.done.length>1)e.push(mk('h2','','Finished before'),...lab.done.slice(1).flatMap(fin));
+ return e;
+}
+// A finished picture, large: two fingers, wheel or double tap to zoom. With pick = 1 one taps what has to be sharp.
+function enlarge(d,pick){
+ const box=mk('div','vw'),im=mk('img'),veil=mk('canvas'),say=mk('p'),bar=mk('div','btns'),f=new Map,W=d.w||3,H=d.h||2;
+ let z=1,x=0,y=0,fw=1,fh=1,have=0,busy=0,g=null,last=0,map=null,spots=[];
+ const btn=(t,go)=>{const b=mk('button','b',t);b.onclick=go;bar.append(b);return b};
+ const place=()=>{
+  const w=box.clientWidth,h=box.clientHeight,k=Math.min(w/W,h/H),lim=(v,s,b)=>s<=b?(b-s)/2:clamp(v,b-s,0);
+  fw=W*k;fh=H*k;z=clamp(z,1,Math.max(4,2/k));x=lim(x,fw*z,w);y=lim(y,fh*z,h);
+  for(const e of[im,veil]){e.style.width=fw+'px';e.style.height=fh+'px';e.style.transform='translate('+x+'px,'+y+'px) scale('+z+')'}
+  // first a smaller copy; the whole picture only when somebody looks closer
+  if(!busy&&Math.min(Math.max(W,H),Math.max(fw,fh)*z*devicePixelRatio)>have*1.1)load(have?Math.max(W,H):1600);
+ };
+ const load=async n=>{
+  busy=1;
+  try{
+   const b=await pull('picture?id='+d.id+'&w='+n,12e4);if(!box.isConnected)return;
+   const u=URL.createObjectURL(b),o=sheetUrl;sheetUrl=u;im.src=u;await im.decode().catch(()=>{});if(o)URL.revokeObjectURL(o);txt(say,'');have=n;
+  }catch(e){have=1e9;txt(say,'The picture could not be fetched')}
+  busy=0;if(box.isConnected){place();if(pick)ask1()}
+ };
+ const zoomAt=(n,a,b)=>{const o=z;z=clamp(n,1,Math.max(4,2*W/fw));x=a-(a-x)*z/o;y=b-(b-y)*z/o;place()};
+ const pos=e=>{const r=box.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);f.set(e.pointerId,pos(e));g=g||{m:0,p:pos(e)}};
+ box.onpointermove=e=>{
+  const o=f.get(e.pointerId);if(!o)return;
+  const n=pos(e),q=[...f.entries()].find(k=>k[0]!=e.pointerId);
+  if(Math.hypot(n[0]-g.p[0],n[1]-g.p[1])>6||q)g.m=1;
+  f.set(e.pointerId,n);
+  if(q){const a=q[1],s=Math.hypot(n[0]-a[0],n[1]-a[1])/Math.max(1,Math.hypot(o[0]-a[0],o[1]-a[1]));x+=(n[0]-o[0])/2;y+=(n[1]-o[1])/2;zoomAt(z*s,(n[0]+a[0])/2,(n[1]+a[1])/2)}
+  else if(g.m){x+=n[0]-o[0];y+=n[1]-o[1];place()}
+ };
+ box.onpointerup=box.onpointercancel=e=>{
+  if(!f.delete(e.pointerId)||f.size)return;
+  const m=g.m,[a,b]=g.p;g=null;
+  if(m||e.type!='pointerup')return;
+  if(pick&&map)return choose((a-x)/fw/z,(b-y)/fh/z);
+  if(now()-last<320){last=0;zoomAt(z>1.01?1:Math.max(2,W/fw/devicePixelRatio),a,b)}else last=now();
+ };
+ box.onwheel=e=>{e.preventDefault();zoomAt(z*Math.exp(-e.deltaY*(e.ctrlKey?.01:.002)),...pos(e))};
+ // which photo is the sharpest at a place; around an unsure place the nearest sure one counts
+ const ask1=()=>txt(say,map?spots.length?spots.length<2?'Now the other end':'Sharp from photo '+(from()+1)+' to photo '+(to()+1):'Tap the nearest and the farthest thing that must be sharp':'');
+ const from=()=>Math.min(...spots),to=()=>Math.max(...spots);
+ const choose=(u,v)=>{
+  if(u<0||v<0||u>1||v>1)return;
+  const X=u*map.width|0,Y=v*map.height|0;let best=1e9,n=-1;
+  for(let j=-20;j<21;j++)for(let i=-20;i<21;i++){const a=X+i,b=Y+j,p=a>=0&&b>=0&&a<map.width&&b<map.height?map.data[(b*map.width+a)*4]:255;if(p<255&&i*i+j*j<best){best=i*i+j*j;n=p}}
+  if(n<0){txt(say,'Nothing is sharp enough there to tell. Tap somewhere else.');return}
+  if(spots.length>1)spots=[];
+  spots.push(n);done.hidden=spots.length<2;
+  // darker where it will not be sharp
+  const c=veil.getContext('2d'),k=c.createImageData(map.width,map.height);
+  if(spots.length>1)for(let i=0;i<k.data.length;i+=4){const p=map.data[i];k.data[i+3]=p==255||p>=from()&&p<=to()?0:165}
+  c.putImageData(k,0,0);ask1();
+ };
+ btn('Close',()=>sheet());
+ if(!pick)btn('Save',()=>saveSet(d));
+ if(lab&&lab.local&&!pick)btn('Show in the Finder',()=>labDo({c:'show',id:d.id}));
+ if(d.depth&&!pick)btn('Choose what is sharp',()=>enlarge(d,1));
+ const done=pick&&btn('Merge again',async()=>{if(await labDo({c:'again',id:d.id,...picked(d.opt,redo[d.id]||{}),from:from(),to:to()}))sheet()});
+ if(done)done.hidden=true;
+ box.append(im,veil);txt(say,'Fetching the picture');sheet(box,say,bar);$('#sheet').className='wide';
+ new ResizeObserver(()=>{if(box.isConnected)place()}).observe(box);
+ if(pick)pull('depth?id='+d.id).then(decode).then(i=>{const c=veil.getContext('2d',{willReadFrequently:true});veil.width=i.width;veil.height=i.height;c.drawImage(i,0,0);map=c.getImageData(0,0,i.width,i.height);c.clearRect(0,0,i.width,i.height);ask1()}).catch(()=>txt(say,'There is nothing to choose from for this picture'));
+}
+
+// ---------- 9. The camera serves this page itself ----------
+// The Wi-Fi Sync mod hands everything under /api/sony/PORT/ to Sony's own remote control in the camera ("Ctrl w/ Smartphone").
+// This turns it into the answers the Mac app gives, so nothing else in this page has to know the difference.
+function sonyCamera(){
+ const HELP='On the camera: MENU, Network, Ctrl w/ Smartphone: On. This device has to be in the Wi-Fi named DIRECT-xxxx:ILCE-7M3.';
+ const S={camera:'ILCE-7M3',link:'mod',size:[640,424],area:[0,0,640,424],mode:'',movie:0,rec:0,busy:'',battery:-1,min:-1,shots:-1,format:'',profile:'',log:'',lens:'',mm:-1,set:{},can:[],why:'Looking for the camera. '+HELP};
+ let v=1,said='',recAt=0,port=10000,base='/sony',apis=new Set,cur={},opt={},step=1/3,lo=0,hi=0,kelvin=-1,img=null,n=0,at=0,dark='starting',on=0,spots=null,spotsAt=0;
+ const ears=new Set,shout=()=>[...ears].forEach(f=>f());
+ const hear=ms=>new Promise(r=>{const f=()=>{clearTimeout(t);ears.delete(f);r()},t=setTimeout(f,ms);ears.add(f)});
+ const json=x=>new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}),head=()=>key?{'X-Sync-Key':key}:{};
+ // one question; the answer is {ok: text} or {error: Sony's number, -1 = nobody there, -2 = no answer in time}
+ async function get(path,ms,body){
+  const c=new AbortController,t=setTimeout(()=>c.abort(),ms);
+  try{
+   const r=await fetch('/api/sony/'+path,{cache:'no-store',credentials:'same-origin',headers:head(),signal:c.signal,...(body?{method:'POST',body}:{})});
+   if(r.status==401)door();
+   return r.ok?{ok:await r.text()}:{error:-1};
+  }catch(e){return{error:c.signal.aborted?-2:-1}}finally{clearTimeout(t)}
+ }
+ async function call(method,params=[],version='1.0',ms=5000){
+  const r=await get(port+base+'/camera',ms,JSON.stringify({method,params,id:1,version}));
+  if(r.error)return r;
+  try{const j=JSON.parse(r.ok);return j.error?{error:j.error[0]||-3}:{result:j.result||j.results||[]}}catch(e){return{error:-3}}
+ }
+ async function find(){
+  const d=await get('64321/dd.xml',3000);
+  if(d.ok)for(const b of d.ok.split('X_ScalarWebAPI_Service>')){
+   const m=b.includes('>camera<')&&/ActionList_URL>\s*(http:[^<\s]+)/.exec(b);
+   if(m){const u=new URL(m[1]);port=u.port||80;base=u.pathname.replace(/\/$/,'');return 1}
+  }
+  for(const p of[10000,8080]){port=p;base='/sony';if((await call('getVersions',[],'1.0',2000)).result)return 1}
+  return 0;
+ }
+ function tell(){
+  S.set={};S.can=[];
+  for(const[k,m]of[['iso','setIsoSpeedRate'],['shutter','setShutterSpeed'],['aperture','setFNumber'],['ev','setExposureCompensation'],['wb','setWhiteBalance'],['focus','setFocusMode']])
+   if(cur[k]!=null){const o=opt[k]||[];S.set[k]={v:cur[k],o,rw:apis.has(m)&&o.length?1:0}}
+  for(const[c,...m]of[['rec','startMovieRec','stopMovieRec'],['photo','actTakePicture'],['af','actHalfPressShutter'],['touch','setTouchAFPosition']])if(m.some(x=>apis.has(x)))S.can.push(c);
+  const[w,h]=S.size,f=Math.min(h,Math.round(w*9/16));S.area=S.movie||S.rec?[0,h-f>>1,w,f]:[0,0,w,h];
+  const t=JSON.stringify(S);if(t!=said){said=t;v++;shout()}
+ }
+ function down(t){apis=new Set;cur={};opt={};img=null;dark='off';Object.assign(S,{rec:0,busy:'',af:'',why:t});tell()}
+ const ev=i=>i?(i>0?'+':'')+(i*step).toFixed(1):'0.0';
+ function heard(list){
+  for(const e of list.flat(9)){
+   if(!e||!e.type)continue;
+   const take=(k,a,b)=>{if(typeof e[a]=='string')cur[k]=e[a];if(Array.isArray(e[b])&&e[b].length)opt[k]=e[b]};
+   switch(e.type){
+   case'availableApiList':if(e.names)apis=new Set(e.names);break;
+   case'cameraStatus':{const c=e.cameraStatus||'',r=c=='MovieRecording'||c=='MovieWaitRecStop'?1:0;if(r&&!S.rec)recAt=now();S.rec=r;S.busy=c=='StillSaving'||c=='MovieSaving'?'writing':'';break}
+   case'isoSpeedRate':take('iso','currentIsoSpeedRate','isoSpeedRateCandidates');break;
+   case'shutterSpeed':take('shutter','currentShutterSpeed','shutterSpeedCandidates');break;
+   case'fNumber':take('aperture','currentFNumber','fNumberCandidates');break;
+   case'focusMode':take('focus','currentFocusMode','focusModeCandidates');break;
+   case'exposureCompensation':
+    if(e.stepIndexOfExposureCompensation)step=e.stepIndexOfExposureCompensation==2?.5:1/3;
+    if(e.minExposureCompensation!=null)lo=e.minExposureCompensation;if(e.maxExposureCompensation!=null)hi=e.maxExposureCompensation;
+    if(e.currentExposureCompensation!=null)cur.ev=ev(e.currentExposureCompensation);
+    if(hi>lo&&hi-lo<100)opt.ev=Array.from({length:hi-lo+1},(_,i)=>ev(lo+i));break;
+   case'whiteBalance':{const m=e.currentWhiteBalanceMode;if(e.currentColorTemperature>0)kelvin=e.currentColorTemperature;if(m)cur.wb=m=='Color Temperature'&&kelvin>0?kelvin+'K':m=='Auto WB'?'AWB':m;break}
+   case'exposureMode':{const m=e.currentExposureMode||'';S.mode={'Program Auto':'P',Aperture:'A',Shutter:'S',Manual:'M','Intelligent Auto':'Auto','Superior Auto':'Auto'}[m]||m;break}
+   case'shootMode':S.movie=/^(movie|looprec)$/.test(e.currentShootMode)?1:0;break;
+   case'batteryInfo':{const b=(e.batteryInfo||[e]).find(b=>b.levelDenom>0&&b.levelNumer>=0);if(b)S.battery=Math.round(b.levelNumer*100/b.levelDenom);break}
+   case'storageInformation':if(e.recordTarget!==false){if(e.numberOfRecordableImages!=null)S.shots=e.numberOfRecordableImages;if(e.recordableTime!=null)S.min=e.recordableTime}
+   }
+  }
+ }
+ // choices that did not come with the news
+ async function choices(){
+  for(const[k,m]of[['iso','getAvailableIsoSpeedRate'],['shutter','getAvailableShutterSpeed'],['aperture','getAvailableFNumber']])
+   if(!opt[k]&&apis.has(m)){const r=(await call(m)).result;if(r&&Array.isArray(r[1]))opt[k]=r[1]}
+  if(!opt.wb&&apis.has('getAvailableWhiteBalance')){
+   const r=(await call('getAvailableWhiteBalance')).result;
+   if(r&&Array.isArray(r[1]))opt.wb=r[1].flatMap(w=>{const m=w.whiteBalanceMode,g=w.colorTemperatureRange||[];
+    return m=='Color Temperature'&&g.length==3?[2500,3200,4300,5000,5600,6500,7500,9900].filter(k=>k<=g[0]&&k>=g[1]).map(k=>k+'K'):m=='Auto WB'?'AWB':m||[]});
+  }
+ }
+ const dims=b=>{for(let i=2;i<b.length-9;){if(b[i]!=255)return;const m=b[i+1];if(m>=192&&m<195)return[b[i+7]<<8|b[i+8],b[i+5]<<8|b[i+6]];i+=2+(b[i+2]<<8|b[i+3])}};
+ // Sony's stream: 136 bytes of head (FF type ... 24 35 68 79 size padding ...), then a JPEG
+ async function pictures(){
+  if(on||!(apis.has('startLiveview')||apis.has('stopLiveview')))return;
+  on=1;const c=new AbortController;let t;
+  const alive=()=>{clearTimeout(t);t=setTimeout(()=>c.abort(),4000)};
+  try{
+   const l=(await call('startLiveview')).result;if(!l||!l[0])return;
+   const u=new URL(l[0]);alive();
+   const r=await fetch('/api/sony/'+(u.port||80)+u.pathname+u.search,{cache:'no-store',credentials:'same-origin',headers:head(),signal:c.signal});if(!r.ok)return;
+   const rd=r.body.getReader();let b=new Uint8Array(1<<20),z=0;
+   for(;;){
+    const{done,value}=await rd.read();if(done)break;
+    if(z+value.length>b.length){const g=new Uint8Array(2*(z+value.length));g.set(b.subarray(0,z));b=g}
+    b.set(value,z);z+=value.length;
+    let i=0,j=null;
+    while(z-i>=136){
+     if(b[i]!=255||b[i+8]!=0x24||b[i+9]!=0x35||b[i+10]!=0x68||b[i+11]!=0x79){i++;continue}
+     const s=b[i+12]<<16|b[i+13]<<8|b[i+14],p=i+136,e=p+s+b[i+15];
+     if(s>4e6){i++;continue}
+     if(e>z)break;
+     if(b[i+1]!=1){i=e;continue}
+     if(s>4&&b[p]==255&&b[p+1]==216&&b[p+s-2]==255&&b[p+s-1]==217){j=b.slice(p,p+s);i=e}else i++;      // broken: look for the next head
+    }
+    if(i){b.copyWithin(0,i,z);z-=i}
+    if(j){
+     alive();const d=dims(j);if(d&&d+''!=S.size+''){S.size=d;tell()}
+     img=new Blob([j],{type:'image/jpeg'});n++;at=Math.round(now());dark='';shout();
+    }
+   }
+  }catch(e){}finally{clearTimeout(t);c.abort();on=0;if(!dark)dark='starting';setTimeout(pictures,500)}
+ }
+ async function loop(){
+  for(let first=1;;first=0){
+   if(!first)await nap(1000);
+   if(!await find()){down('The camera does not answer yet. '+HELP);continue}
+   const w=(await call('getVersions')).result,l=(await call('getAvailableApiList')).result;
+   let ver=['1.3','1.2','1.1','1.0'].find(x=>w&&w[0]&&w[0].includes(x))||'1.0',poll=false,bad=0;
+   if(!l||!Array.isArray(l[0])){down('The camera does not answer properly. '+HELP);continue}
+   apis=new Set(l[0]);if(apis.has('startRecMode'))await call('startRecMode');
+   dark='starting';
+   while(bad<3){
+    const r=await call('getEvent',[poll],ver,poll?25000:5000);
+    if(r.result){bad=0;poll=true;heard(r.result);await choices();S.why='';tell();pictures()}
+    else if(r.error==-2&&poll){poll=false;bad++}
+    else if(r.error==2)poll=false;
+    else if([6,12,14].includes(r.error)){ver='1.0';bad++}
+    else if(r.error==40402){await nap(500);poll=false}
+    else{bad++;poll=false;await nap(300)}
+   }
+   down('The connection to the camera broke. '+HELP);
+  }
+ }
+ // Sony's server does not tell where the autofocus is, the mod does: the camera's own focus frames. Asked only while pictures come and somebody looks,
+ // less often on a slow way and while there has been nothing to show for 10 s.
+ async function focusFrames(){
+  for(let rest=500,busy=now();;await nap(rest)){
+   rest=500;if(!on||dark||typeof document!='undefined'&&document.hidden)continue;
+   const t=now(),c=new AbortController,k=setTimeout(()=>c.abort(),2000);
+   try{
+    const r=await fetch('/api/cam/state',{cache:'no-store',credentials:'same-origin',headers:head(),signal:c.signal}),j=r.ok?await r.json():{};
+    if(Array.isArray(j.boxes)){
+     spots=j.boxes.map(b=>b.join()).join(';');spotsAt=now();if(spots||j.af)busy=spotsAt;
+     rest=clamp(120+2*(spotsAt-t),spotsAt-busy>1e4||typeof framesOff!='undefined'&&framesOff()?400:0,1000);
+     if((S.af||'')!=(j.af||'')){S.af=j.af||'';tell()}
+    }else{spots=null;rest=5000}
+   }catch(e){spots=null;rest=2000}
+   clearTimeout(k);
+  }
+ }
+ async function act(q){
+  const go=async(m,p=[])=>{if(!apis.has(m))return'The camera does not offer this right now';const r=await call(m,p,'1.0',7000);return r.result?'':r.error<0?'The camera did not answer':'The camera refused (error '+r.error+')'};
+  const put=(k,x)=>{
+   if(k=='ev')return go('setExposureCompensation',[lo+opt.ev.indexOf(x)]);
+   if(k=='wb')return go('setWhiteBalance',/^\d+K$/.test(x)?['Color Temperature',true,parseInt(x)]:[x=='AWB'?'Auto WB':x,false,-1]);
+   const m={iso:'setIsoSpeedRate',shutter:'setShutterSpeed',aperture:'setFNumber',focus:'setFocusMode'}[k];
+   return m?go(m,[x]):'Cannot be changed over Wi-Fi';
+  };
+  const s=S.set[q.n]||{},o=s.rw?s.o:[],x=+q.x,y=+q.y;
+  switch(q.c){
+  case'rec':return S.can.includes('rec')?go(q.on=='1'?'startMovieRec':'stopMovieRec'):'Set the mode dial of the camera to Movie';
+  case'photo':return S.can.includes('photo')?go('actTakePicture'):'Photos are not possible in this mode';
+  case'af':return go(q.on=='1'?'actHalfPressShutter':'cancelHalfPressShutter');
+  case'touch':return x>=0&&x<=1&&y>=0&&y<=1?go('setTouchAFPosition',[x*100,y*100]):'Outside the picture';
+  case'set':return o.includes(q.v)?put(q.n,q.v):'Cannot be changed now';
+  case'step':{const i=o.indexOf(s.v),j=i+ +q.by;return i>=0&&Math.abs(q.by)==1&&o[j]!=null?put(q.n,o[j]):'Cannot step that now'}
+  }
+  return'Not possible over Wi-Fi';
+ }
+ loop();focusFrames();
+ return async(path,o={})=>{
+  const u=new URL(path,location.href),a=+u.searchParams.get('after')||0,t=now();
+  if(u.pathname.endsWith('/live')){
+   while(n<=a&&now()-t<990)await hear(1000-(now()-t));
+   return img&&n>a?new Response(img,{headers:{'X-Frame':n,'X-Time':at,...(spots!=null&&now()-spotsAt<1200?{'X-Boxes':spots}:{})}}):new Response(null,{status:204,headers:{'X-Why':dark||'busy'}});
+  }
+  if(u.pathname.endsWith('/state')){
+   while(v==a&&now()-t<3990)await hear(4000-(now()-t));
+   return json({v,...S,rec_s:S.rec?Math.floor((now()-recAt)/1000):0});
+  }
+  if(!u.pathname.endsWith('/do'))return json({});
+  const no=await act(Object.fromEntries(new URLSearchParams(o.body)));
+  return json(no?{ok:0,why:no}:{ok:1});
+ };
+}
+// ---------- end of 9 ----------
+
+// ---------- 13. The demo camera ----------
+// Speaks LINK.md inside the page. Everything in the scene has a brightness in real light (0.18 = middle grey) and is coded in S-Log3 / S-Gamut3.Cine.
+function demoCamera(){
+ const c=mk('canvas');c.width=1024;c.height=680;const g=c.getContext('2d',{alpha:false}),half=mk('canvas'),hg=half.getContext('2d');
+ const O={iso:'AUTO 800 1000 1250 1600 2000 2500 3200 4000 5000 6400 8000 10000 12800 16000 20000 25600'.split(' '),
+  shutter:'1/4 1/5 1/6 1/8 1/10 1/13 1/15 1/20 1/25 1/30 1/40 1/50 1/60 1/80 1/100 1/125 1/160 1/200 1/250 1/320 1/400 1/500 1/640 1/800 1/1000 1/1250 1/1600 1/2000 1/2500 1/3200 1/4000 1/5000 1/6400 1/8000'.split(' '),
+  aperture:'1.8 2.0 2.2 2.5 2.8 3.2 3.5 4.0 4.5 5.0 5.6 6.3 7.1 8.0 9.0 10 11 13 14 16 18 20 22'.split(' '),
+  ev:['0.0'],wb:['AWB','Daylight','Shade','Cloudy','Incandescent','3200K','4300K','5600K','6500K'],focus:['AF-S','AF-C','DMF','MF'],drive:['Single','Continuous','Self-timer'],live:['Sharp','Balanced','Fast']};
+ const s={iso:'800',shutter:'1/50',aperture:'2.8',ev:'0.0',wb:'5600K',focus:'AF-C',drive:'Single',live:'Balanced'};
+ const KEL={Shade:7500,Cloudy:6500,Incandescent:3000,'3200K':3200,'4300K':4300,'6500K':6500};
+ let v=1,n=0,rec=0,recAt=0,at=0,blob=null,busy=0,foc=0,aim=0,af='',shots=512,born=now(),want=[],wake=[],ends=0;
+ const back=inv(to709(CURVE.slog3.xy)),bump=()=>{v++;wake.splice(0).forEach(f=>f())};
+ let ex=1,gain=[1,1,1];
+ // linear Rec.709 light to a colour of the canvas; the sensor clips at 94.5 % IRE
+ const col=(r,q,b,a=1)=>'rgba('+mv(back,r,q,b).map((l,i)=>Math.round(255*clamp(CURVE.slog3.enc(Math.max(0,l*ex*gain[i])),0,.945)))+','+a+')';
+ const box=(x,y,w,h,...k)=>{g.fillStyle=col(...k);g.fillRect(x,y,w,h)};
+ // something at a distance: the farther from the focus, the smaller the copy it is enlarged from
+ function soft(x,y,w,h,dist,f){
+  const b=Math.abs(foc-dist)*(2.8/s.aperture);
+  if(b<.35){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();f(g);g.restore();return}
+  const k=1/(1+b*1.6);half.width=Math.max(2,w*k);half.height=Math.max(2,h*k);hg.setTransform(k,0,0,k,-x*k,-y*k);f(hg);g.imageSmoothingEnabled=true;g.drawImage(half,x,y,w,h);
+ }
+ const grain=mk('canvas');grain.width=grain.height=192;{const q=grain.getContext('2d'),d=q.createImageData(192,192);for(let i=0;i<d.data.length;i+=4){d.data[i]=d.data[i+1]=d.data[i+2]=128+(Math.random()+Math.random()-1)*100;d.data[i+3]=255}q.putImageData(d,0,0)}
+ function scene(t){
+  const K=KEL[s.wb]||5600,iso=s.iso=='AUTO'?800:+s.iso;
+  ex=iso/800*secs(s.shutter)*50*(2.8/s.aperture)**2;if(s.iso=='AUTO')ex=Math.max(ex,1);
+  gain=[(K/5600)**.6,1,(5600/K)**.75];
+  foc+=(aim-foc)*.18;
+  const wall=g.createLinearGradient(0,0,1024,0);[.42,.3,.2,.13,.09,.07].forEach((b,i)=>wall.addColorStop(i/5,col(b*1.02,b,b*.93)));
+  g.fillStyle=wall;g.fillRect(0,0,1024,680);
+  // the window: bright enough to clip
+  soft(40,80,250,330,8,q=>{
+   q.fillStyle=col(1.3,1.25,1.15);q.fillRect(40,80,250,330);
+   q.fillStyle=col(5,6.4,8.5);q.fillRect(54,94,222,302);
+   q.fillStyle=col(26,25,23);for(const[a,b,r]of[[0,150,46],[60,132,58],[118,156,40]]){q.beginPath();q.arc(30+(t*9+a)%330,b,r,0,7);q.fill()}
+   q.fillStyle=col(.8,1.5,.5);q.fillRect(54,330,222,66);
+   q.fillStyle=wall;q.fillRect(0,80,40,330);
+   q.fillStyle=col(1.3,1.25,1.15);q.fillRect(160,80,10,330);q.fillRect(40,232,250,10);
+  });
+  box(0,520,1024,160,.085,.05,.03);box(0,516,1024,6,.3,.19,.12);
+  // a ball the colour of a light face, lit from the window
+  soft(370,190,210,330,4,q=>{
+   q.fillStyle=col(.05,.05,.05);q.fillRect(462,420,22,100);
+   const f=q.createRadialGradient(436,276,8,474,318,112);[[.86,.52,.38],[.62,.36,.255],[.4,.225,.155],[.2,.105,.07],[.08,.04,.028]].forEach((k,i)=>f.addColorStop(i/4,col(...k)));
+   q.fillStyle=f;q.beginPath();q.ellipse(474,318,78,98,0,0,7);q.fill();
+  });
+  // grey steps, one stop each, middle grey in the centre; colour card
+  box(624,104,352,146,.03,.03,.03);
+  for(let i=0;i<9;i++){const b=.18*2**(i-4);box(632+i*37.4,112,37.6,72,b,b,b)}
+  [[.36,.035,.03],[.05,.22,.06],[.03,.06,.3],[.05,.28,.37],[.36,.07,.25],[.62,.47,.045]].forEach((k,i)=>box(632+i*56.2,190,52,52,...k));
+  // a turning star and fine lines for the focus
+  soft(700,284,210,210,0,q=>{
+   q.fillStyle=col(.75,.75,.75);q.fillRect(700,284,210,210);q.fillStyle=col(.03,.03,.03);q.beginPath();
+   for(let i=0;i<30;i++){const a=t*.12+i*Math.PI/15;q.moveTo(805,389);q.arc(805,389,96,a,a+Math.PI/30)}
+   q.fill();
+  });
+  soft(930,284,62,210,0,q=>{q.fillStyle=col(.7,.7,.7);q.fillRect(930,284,62,210);q.fillStyle=col(.03,.03,.03);for(let i=0,y=292;i<17;i++){const h=Math.max(1,7-i*.4);q.fillRect(936,y,50,h);y+=h*2}});
+  // a ball that rolls, a clock to see the delay
+  g.fillStyle=col(.5,.17,.03);g.beginPath();g.arc(600+330*Math.sin(t*.6),574,30,0,7);g.fill();
+  box(60,546,214,66,.02,.02,.02);g.fillStyle=col(.85,.85,.85);g.font='500 30px ui-monospace,Menlo,monospace';g.fillText('DEMO '+(t%100).toFixed(2).padStart(5,'0'),72,590);
+  // sensor noise, more with a higher ISO
+  g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=clamp(.16*Math.sqrt(iso/800),0,.7);g.translate(-Math.random()*190,-Math.random()*190);g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,1240,900);g.restore();
+ }
+ function shoot(){
+  busy=1;scene((now()-born)/1000);const t=now();
+  c.toBlob(b=>{busy=0;n++;blob=b;at=t;want=want.filter(w=>{if(n>w[0]){w[1]();return false}return true})},'image/jpeg',{Sharp:.93,Balanced:.84,Fast:.6}[s.live]);
+ }
+ const timer=setInterval(()=>{if(want.length&&!busy)shoot();if(!demo)clearInterval(timer)},40);
+ const state=()=>{const o={};for(const k in s)o[k]={v:s[k],o:O[k],rw:k=='ev'?0:1};
+  return{v,camera:'ILCE-7M3',link:'demo',size:[1024,680],area:[0,52,1024,576],mode:'M',movie:1,rec,rec_s:rec?Math.floor((now()-recAt)/1000):0,busy:now()<ends?'writing':'',battery:85,min:34,shots,af,
+   format:'XAVC S 4K 24p 100M',profile:'PP8',log:'slog3',lens:'FE 35mm F1.8',mm:35,set:o,can:['rec','photo','af','focus','touch']}};
+ const soon=(f,ms)=>setTimeout(()=>{f();bump()},ms),json=o=>new Response(JSON.stringify(o));
+ const focused=()=>{af='search';bump();soon(()=>af=af&&'ok',600)};
+ const AIMS=[[.25,.36,8],[.46,.47,4],[.79,.55,0]];
+ return async(path,o)=>{
+  const q=new URL(path,'http://camera'),after=+q.searchParams.get('after')||0;
+  if(q.pathname.endsWith('live')){
+   if(!blob||n<=after)await new Promise(r=>want.push([after,r]));
+   return new Response(blob,{headers:{'X-Frame':n,'X-Time':at,'X-Faces':'387,324,152,288,0','X-Boxes':'387,292,152,340,1,'+(af=='ok'?1:af?2:0)}});
+  }
+  if(q.pathname.endsWith('state')){if(after>=v)await Promise.race([new Promise(r=>wake.push(r)),new Promise(r=>setTimeout(r,4000))]);return json(state())}
+  const p=new URLSearchParams(o.body),k=p.get('n'),x=p.get('v');
+  await new Promise(r=>setTimeout(r,60));
+  switch(p.get('c')){
+   case'rec':soon(()=>{rec=+p.get('on');if(rec)recAt=now();else{ends=now()+1500;soon(()=>{},1600)}},450);break;
+   case'photo':if(rec)return json({ok:0,why:'No photos while recording'});soon(()=>shots--,300);break;
+   case'set':if(!O[k]||!O[k].includes(x))return json({ok:0,why:'This value does not exist'});soon(()=>s[k]=x,350);break;
+   case'af':if(+p.get('on')){aim=0;focused()}else soon(()=>af='',0);break;
+   case'focus':aim=clamp(aim+[0,.25,1,3][Math.abs(p.get('by'))]*Math.sign(p.get('by')),-3,10);break;
+   case'touch':focused();setTimeout(()=>soon(()=>af='',0),2000);aim=AIMS.map(a=>[Math.hypot(a[0]-p.get('x'),a[1]-p.get('y')),a[2]]).sort((a,b)=>a[0]-b[0])[0][1];
+  }
+  return json({ok:1});
+ };
+}
+
+// ---------- 14. Start ----------
+glInit();
+cvs.addEventListener('webglcontextlost',e=>e.preventDefault());
+cvs.addEventListener('webglcontextrestored',()=>{glInit();layout()});
+if(query.has('demo'))demo=demoCamera();
+if(S.fx=='ghost')S.fx=0;   // what was held is gone
+changed();loadLuts();start();
+window.A7={S,CURVE,bands,stops,parseCube,builtin,lutPixels,vecAt,trace,sample,meter,grab,rect,toJpeg,toggle,changed,importLuts,still,get st(){return st},get pend(){return pend},get zoom(){return zoom},get V(){return V},get F(){return F},get gl(){return !!gl},get hist(){return hist},get count(){return count},get pic(){return pic},get delay(){return delay},get cnt(){return cnt},get luts(){return luts},
+ FM,T,BX,G,detail,clipping,seek,boxOf,brightest,runFocus,enlarge,rate,get fx(){return fx},get fxOk(){return fxOk},get rep(){return rep},get tape(){return tape},get lab(){return lab},get ettr(){return ettr},get sweep(){return sweep},get faces(){return faces},get sharp(){return sharp},sharpPlaces,afSign};
+</script>
+</body>
+</html>

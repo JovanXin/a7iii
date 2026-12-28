@@ -1,0 +1,5 @@
+fixes_test with your own looks in Film Sims 3D. Every other mod is unchanged.
+Own looks: 17 Warm Evening, 29 Identity, 33 My Bleach Bypass, 34 S-Log3 Grade
+MLV2.TAR  399360 B  11e499c97cab6ff2797fa0e833d336c6fbcad6774b5f3eb4995667ac2dd43047
+libJit.so 17116 B  c582745544bfb5209759073a72f4b61c83436899989cb812df85811535be02e0
+FilmSims3D.mod 159856 B  8aea092108fdc3072b80f97dca973a3407d73aa9185e8e939111bc2e4590ef44

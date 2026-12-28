@@ -1,0 +1,66 @@
+# Only what we wrote goes in: source, tools, notes. Sony's firmware, dumps of it, the virtual
+# camera's disks and other people's checkouts stay on the Mac (rebuild.sh makes them again).
+/*
+!/.gitignore
+!/*.md
+!/*.sh
+!/app/
+!/dev/
+!/notes/
+!/old/
+!/patches/
+!/stack/
+!/tools/
+
+# inside those folders: every file is out unless its type is listed
+/*/**
+!/*/**/
+!*.py
+!*.c
+!*.h
+!*.S
+!*.ld
+!*.md
+!*.sh
+!*.swift
+!*.html
+!*.js
+!*.mjs
+!*.json
+!*.jsonl
+!*.plist
+!*.patch
+!*.diff
+!*.txt
+!*.in
+!*.req
+!*.tsv
+!*.csv
+!*.sha256
+!*.png
+!*.jpg
+!LICENSE
+!NOTICE
+!SHA256SUMS
+
+.DS_Store
+.venv/
+__pycache__/
+build/
+build_*/
+*.app/
+# other people's
+/dev/port/encoder/theirs/
+/app/page_wip/ref/
+/stack/sony_tags.*
+/stack/py/
+.decoder/
+# firmware output and camera logs
+/notes/command_history.txt
+/notes/requests_*.txt
+/dev/tools/re_osd/fbregion.txt
+/dev/tools/re_osd/gpuregion.txt
+/tools/fw/cap*.txt
+camera_logs/
+# repeated screenshots
+/app/page_wip/shots*/

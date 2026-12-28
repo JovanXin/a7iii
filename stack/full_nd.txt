@@ -1,0 +1,28 @@
+
+Long exposure from 20 photos, DSC00001 to DSC00020
+   Lining up: photo 1 of 19
+   Lining up: photo 19 of 19, about 5 s left
+   Adding up: photo 1 of 19
+   Adding up: photo 19 of 19, about 5 s left
+   Saving ...
+   20 photos of 1/500 s together: 0.04 s of light, like an ND filter of 4.3 stops (ND20).
+   Done in 25 s: /Users/jovanxin/a7iii-lab/stack/syn/full/burst/stacked/DSC00001_nd.tif
+           and DSC00001_nd.jpg in the same folder.
+       26.18 real        61.82 user        13.34 sys
+          1041104896  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             3906165  page reclaims
+                  54  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 233  voluntary context switches
+              157498  involuntary context switches
+        820400065687  instructions retired
+        240386334542  cycles elapsed
+           887489976  peak memory footprint

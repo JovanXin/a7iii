@@ -1,0 +1,4 @@
+cli jpg    ok      49 s
+folder     ok      22 s
+cli raw    ok      79 s
+All tests passed in 79 s

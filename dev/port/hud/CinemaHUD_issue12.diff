@@ -1,0 +1,106 @@
+--- ext/upstream_main/src/cinema_hud/cinema_hud.c	2026-12-23 01:27:50
++++ dev/port/hud/src/cinema_hud/cinema_hud.c	2026-12-24 23:35:29
+@@ -34,6 +34,7 @@
+ #include "../cinema_common/cinema_draw.h"
+ #include "../cinema_common/cinema_pr_hub.h"
+ #include "../cinema_common/fnt_mbox.h"
++#include "../mod_common/full_repaint.h"   /* lab patch: end of the red frame (issue #12) */
+ 
+ #define HUD_LOG    "/tmp_bt/mods/cinema_hud.log"
+ #define HUD_MAGIC  0x48554433u   /* "HUD3" (GPU postRender layout) */
+@@ -53,7 +54,8 @@
+ extern const uint32_t hud_vu_api[] __attribute__((visibility("hidden")));
+ /* libObj.so API table (RLC1): [0] sys_getInstance, [1] postRender (fp only), [2] ux_get_canvas,
+  * [3] ux_set_scissor, [4] ux_begin_scene, [5] ux_end_scene, [6] GraphicsContext3DOGL::fillRect,
+- * [7] GraphicsEngine full-redraw request (+0x5e1320, no symbol; 32-byte fingerprint below) */
++ * [7] GraphicsEngine full-redraw request (+0x5e1320, no symbol; 32-byte fingerprint below), [8..10] full_repaint.h */
++#define API_PAINT 8
+ extern const uint32_t hud_obj_api[] __attribute__((visibility("hidden")));
+ static const uint8_t REDRAW_FP[32] = {
+     0x98, 0xb5, 0x00, 0xaf, 0x1e, 0xf7, 0x2c, 0xe5, 0x04, 0x46, 0x40, 0xb1, 0x00, 0xf1, 0x74, 0x00,
+@@ -98,6 +100,7 @@
+     uint32_t guide;         /* active Social Guide 0..CG_SOCIAL_N-1 (Fn tile; MODS sets 0..3) */
+     uint32_t social_seen;   /* Social Guide byte as the loader last wrote it (a tile pick does not touch it) */
+     uint32_t redraw_ok;     /* 1 = hud_obj_api[7] holds the 4.04 bytes */
++    uint32_t paint_ok;      /* lab patch: 1 = full_repaint() may be used (4.04 bytes) */
+     uint32_t og;            /* guide geometry: 0 = 16:9 video, 1 = Open Gate 3:2, 2 = Open Gate desqueezed (read at draw time) */
+     uint32_t og_cls;        /* last av-cam check: 0 not read, 1 stock, 2 Open Gate R726, 3 other, 4 map error */
+     uint32_t last_og_ms;
+@@ -377,6 +380,15 @@
+     s->win_ms = now ? now : 1u;
+     s->pr_calls = s->pr_drawn = 0u;
+     s->win_left--;
++}
++
++/* Lab patch (issue #12): the red frame wanted from now on. Gone or thinner: Sony's screen buffer keeps the old red pixels, so ask
++ * for one full repaint at the next render. hud_redraw() would not do here: hud_step runs inside a render, whose end wipes it. */
++static void set_frame(volatile struct hud_state *s, uint8_t ft)
++{
++    uint8_t old = s->want.frame_t;
++    s->want.frame_t = ft;
++    if (ft < old && s->paint_ok) full_repaint(&hud_obj_api[API_PAINT]);
+ }
+ 
+ __attribute__((used)) void hud_step(uint32_t now)
+@@ -419,7 +431,7 @@
+     /* 3. Sony menu / playback on the plane: stop drawing until it goes away. */
+     int busy = overlay_busy(fb);
+     if (busy != (int)s->busy) { s->busy = (uint32_t)busy; cs_log(HUD_LOG, "hud_busy", (uint32_t)busy); }
+-    if (busy) { s->want.frame_t = 0u; s->want.social = 0u; return; }
++    if (busy) { set_frame(s, 0u); s->want.social = 0u; return; }
+ 
+     /* 4. Wanted picture (picked up atomically by hud_post_render_cb on every Sony GPU frame). */
+     uint8_t ft = 0u;
+@@ -427,7 +439,7 @@
+         int blink_off = CFG(CFG_BLINK) && ((now / 500u) & 1u);
+         if (!blink_off) ft = (uint8_t)frame_px(CFG(CFG_FRAME));
+     }
+-    s->want.frame_t = ft;
++    set_frame(s, ft);
+     s->want.social = 1u;    /* guides allowed (plane shown, no Sony menu); which one is read at draw time */
+ }
+ 
+@@ -534,6 +546,10 @@
+         s->redraw_ok = fp_match_n(hud_obj_api[7], REDRAW_FP, 32);
+         if (!s->redraw_ok) cs_log(HUD_LOG, "hud_redraw_fp", 0u);   /* no redraw request; guides still switch */
+     }
++    if (!s->paint_ok) {
++        s->paint_ok = full_repaint_ok(&hud_obj_api[API_PAINT]);
++        if (!s->paint_ok) cs_log(HUD_LOG, "hud_paint_fp", 0u);     /* the red frame stays until Sony repaints, as before the patch */
++    }
+     s->on = 1u;
+     __sync_synchronize();
+     pr_register(s);
+--- ext/upstream_main/src/cinema_hud/cinema_hud_trampoline.S	2026-12-23 01:27:50
++++ dev/port/hud/src/cinema_hud/cinema_hud_trampoline.S	2026-12-24 23:35:40
+@@ -19,7 +19,8 @@
+  *   [4] +0x6120e9 Thumb  ux_begin_scene(const void *clear_color_or_null)
+  *   [5] +0x61211f Thumb  ux_end_scene()
+  *   [6] +0x812345 Thumb  GraphicsContext3DOGL::fillRect(canvas, const CColor *, const Rect16 *)
+- *   [7] +0x5e1321 Thumb  GraphicsEngine full-redraw request (no symbol; called by updateResource) */
++ *   [7] +0x5e1321 Thumb  GraphicsEngine full-redraw request (no symbol; called by updateResource)
++ *   [8] +0x614ca9, [9] +0x614cc1, [10] +0x12f3430 (data): full_repaint.h */
+ .balign 4
+ .global hud_obj_api
+ .hidden hud_obj_api
+@@ -32,6 +33,9 @@
+     .word 0x068d211f
+     .word 0x06ad2345
+     .word 0x068a1321
++    .word 0x068d4ca9
++    .word 0x068d4cc1
++    .word 0x075b3430
+ 
+ .balign 4
+ .global hud_trampoline_end
+--- ext/upstream_main/src/cinema_hud/build_cinema_hud.py	2026-12-23 01:27:50
++++ dev/port/hud/src/cinema_hud/build_cinema_hud.py	2026-12-24 23:35:40
+@@ -97,7 +97,7 @@
+         cmd += ["--submenu-item", item]
+     meta = json.loads(run(cmd, cwd=BIONZ_ROOT))
+     relocs = meta.get("reloc_words", [])
+-    assert len(relocs) == 9, f"expected 9 relocated words (1 viewUnified2 + 8 libObj), got {relocs}"
++    assert len(relocs) == 12, f"expected 12 relocated words (1 viewUnified2 + 11 libObj), got {relocs}"
+     syms = symbols(elf_out)
+     missing = [e for e in EXPORTS if e not in syms]
+     assert not missing, f"symbols missing: {missing}"
