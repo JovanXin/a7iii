@@ -32,3 +32,22 @@ Real sensor place minus wanted place inside 1/32 s, 1 px = 5.93 um, peak to peak
 - Size: tilt 248/278 steps rms = 0.055/0.06 deg = about 18 um at the left and right edge (about 3 px of a 24 MP photo), against 8 um in the middle. So photos and clips suffer more at the edges.
 - It appears when the sensor is ABOVE its centre (up/down place > 0) and tilt is at rest (reading near 1750); below the centre it dies within a quarter second. C0002, 4.5 to 10.5 s, left/right parked at 0: up = 400..650 steps, down = 60..220.
 - C0001 and C0002 are from one power-on (same leftover values in unused packet words), C0003/C0004 from a second, C0020/C0021 from a third. Temperature (id 8 +0x20 /256, probably deg C: 31 35 | 34 35 | 25 26) does not separate them. So: something set at power-on differs. OPEN.
+
+## 27 Dec 19:50: Sony's motor settings, and the first model that fits (t/steady/loop_page19.py, loop_lin.py)
+- Motor gains are on **page 19** (chip 0x13400; Sony's stored copy), four sets of 12 bytes: P x3, integral x3, forward x3, damping x3 (256 - byte). Set 0 +0x96, set 1 +0xa2, set 2 +0xd8, set 3 +0xae. [code 0x9486]
+  set 0: 5 5 5 | 4 3 4 | 6 5 5 | 10 9 7   set 1: 15 13 18 | 6 6 4 | 8 8 8 | 23 18 18   set 2 = set 3: 12 14 8 | 20 22 15 | 10 8 6 | 17 17 12
+- Page 5 +0x7f (chip 0x1327f, stored 0): bit 4 set = force the set in the low digit. [code 0x9494]
+- Which set runs [code 0x5226]: jump to the centre before a photo = set 1. Stabilising (live view, video, exposure) = set 2, or set 0 above a threshold (value 0x118ba against page 5 +0x5c/+0x5e, meaning not known yet); 0x11929 set = set 3.
+- Loop runs 27 MHz / 1024 = 26,367 times a second. Output = P x error + integral + forward x highpass(wanted) - damping x highpass(measured), then low pass near 600/s (4th order) and notches near 394, 778, 1044/s.
+- MODEL (calculated) against the four calm clips, up/down, real/wanted: 5/s 1.02 (measured 1.01), 10/s 1.07 (1.07), 15/s 1.17 (1.18), 20/s 1.33 (1.41), 25/s 1.54 (1.58), 30/s 1.72 (2.01), 35/s 1.77 (1.72), 40/s 1.66 (1.64). One main unknown (motor strength 111,000/s2).
+- With it: phase reserve about 30 deg; the loop hunts at about 31/s if its gain falls 2.3 times, and at about 160/s if it rises 2.2 times.
+
+## 27 Dec 19:58: refined fit, and where this work stops here (t/steady/loop_fit2.py, plant in t/steady/loop_plant.json)
+The wobble work moves to its own session ("Fix the A7 III sensor wobble") from here on.
+- Calm clips, set 2, motor strength / spring / rubbing fitted: up/down motor 1: 109,970 /s2, 0.3/s, 29/s; motor 2: 95,088, 9.0/s, 30/s; left/right motor 3: 53,093, 17.7/s, 65/s. Real/wanted, measured against model: up/down 10/s 1.07/1.08, 20/s 1.41/1.37, 30/s 2.01/1.76, 40/s 1.64/1.58; left/right 10/s 1.15/1.14, 20/s 1.85/1.77, 25/s 1.84/1.93, 30/s 1.40/1.36, 40/s 0.57/0.63.
+- Reserves of set 2 in that model: up/down gain 1 at 68 to 71/s, phase reserve 32 deg, hunting at 28 to 29/s if the gain falls 2.6 to 3 times, ringing at 154 to 161/s if it rises 2.2 to 2.4 times. Left/right gain 1 at 36/s, 50 deg.
+- Set 0 fits up/down clearly worse (misfit .0127 against .0019), so set 2 (or 3, same gains) ran in these clips.
+- Left/right cannot tell set 2 from set 0 (misfit .0067 against .0070).
+- NOT DONE: the tilt loop in the model (both vertical motors against each other; its strength depends on the turning weight), sticking friction, other gain sets, how page 19 reaches the chip, photo exposure.
+- IDEA, NOT PROVEN: extra friction on one side of the travel (for example a ball that does not roll freely above the centre after one power-on) plus Sony's strong integral = hunting. It would explain why it depends on the power-on and on the place, and why the sensor turns instead of sliding. A gentler integral (Sony's own set 1 has a third of it) should then calm it.
+- set 3 is chosen by 0x11929 (a value the camera sends that stays set for 100 steps, code 0x6fe2 to 0x7094); 0x118ba = chip word 0x110f2, meaning not looked up.

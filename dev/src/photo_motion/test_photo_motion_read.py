@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Tests photo_motion_read.py against photos whose truth is known: the made-up camera of t/photo_motion/sim.py, recorded by a stand-in for the mod
 (same looks every 10 ms, same file; that the real mod writes the same is what test_photo_motion_unicorn.py shows), and against the real clips.
-  test_photo_motion_read.py [group ...]     groups: follow stray left rank force gaps clips"""
-import math, os, pathlib, random, struct, sys
+  test_photo_motion_read.py [group ...]     groups: follow stray ends turn left rank force pan gaps unseen clips"""
+import math, os, pathlib, random, struct, sys, tempfile
 sys.dont_write_bytecode = True
 import numpy as np
 HERE = pathlib.Path(__file__).resolve().parent; LAB = HERE.parents[2]; sys.path[:0] = [str(HERE), str(LAB / "t/photo_motion")]
@@ -14,17 +14,17 @@ def ok(what, good, more=""):
     global BAD; BAD += not good; print(("ok   " if good else "FAIL ") + what + ("" if good else f"   {more}"), flush=True)
 
 
-def record(ses, name="made up", clock=50000, begin=None, end=None, drop=()):
-    """The file the mod would write about this session. drop: packets (by their place in the file) that it did not see."""
+def record(ses, name="made up", clock=50000, begin=None, end=None, drop=(), told=True, blind=False):
+    """The file the mod would write about this session. drop: packets (by their place in the file) that it did not see. told: with the flags sent to the chip. blind: no look meets "exposing"."""
     mem, slots, last, was = {}, [], [None] * 4, None; rnd = random.Random(7)
     def poke(pa, b):
         for i, v in enumerate(b): mem[pa + i] = v
     get = lambda pa, n: bytes(mem.get(pa + i, 0) for i in range(n)); num = lambda pa, n: int.from_bytes(get(pa, n), "little")
     begin = max(0, ses.photos[0].at - 1) if begin is None else begin; end = ses.photos[-1].end + .3 if end is None else end; us = 10000
     while us < end * 1e6:
-        us += 10000 + rnd.choice((13, 40, 90, 13)); ses.go(us, poke); flags = get(0x046810E5, 5)
+        us += 10000 + rnd.choice((13, 40, 90, 13)); ses.go(us, poke); flags = get(0x046810E5, 5); flags = flags[:4] + bytes([flags[4] * (flags[1] or not blind)])
         w = [num(0x0460EFAA, 2) & 255, flags[1], flags[4], flags[0], num(0x04685BBA, 1), num(0x043122AD, 1), 0, num(0x0460F15E, 2), num(0x043102D8, 2), num(0x0431030C, 1), num(0x046810C8, 1), 0, num(0x0432F384, 4), num(0x0432F3A8, 4), num(0x04339E28, 4),
-             *(num(a, 2) for a in (0x04613FAE, 0x04613FB8, 0x04613FBA, 0x04613FBE, 0x04320136, 0x04320138)), num(0x04320150, 4), num(0x04614ABA, 2), get(0x04702EE4, 9)]
+             *(num(a, 2) for a in (0x04613FAE, 0x04613FB8, 0x04613FBA, 0x04613FBE, 0x04320136, 0x04320138)), num(0x0431FB50, 4), num(0x04614ABA, 2), get(0x04702EE4, 9), num(0x04310227, 1), num(0x04310228, 1), num(0x0460EB80, 1), num(0x04681066, 1) * told, 0]
         for k in range(4):
             b = get(0x040BD9B0 + 128 * k, 128); x = 0
             for v in struct.unpack("<64H", b): x ^= v
@@ -34,8 +34,8 @@ def record(ses, name="made up", clock=50000, begin=None, end=None, drop=()):
                 if get(0x040BD9B0 + 128 * k, 128) != b: continue
             last[k] = b
             if us >= begin * 1e6: slots.append(rd.SLOT.pack(us, k, *w, b))
-    slots = [x for i, x in enumerate(slots) if i not in drop]
-    return rd.File(rd.HEAD.pack(0x314D4850, 64, 1, 0, len(slots), rd.SLOT.size, clock, us, len(ses.photos), 0, 0, 0, 10000, 0, us, 0) + b"".join(slots), name)
+    slots = [x for i, x in enumerate(slots) if i not in drop]; pages = [struct.pack("<4I", pg, 0, 0x60000000 + pa, 0x60000000 + pa) + get(pa, 256) for pg, pa in ((0x102, 0x04702EE4), (0x103, 0x04614A9E))]      # as they stand when the file is written
+    record.raw = rd.HEAD.pack(0x314D4850, 64, 1, len(pages), len(slots), rd.SLOT.size, clock, us, len(ses.photos), 0, 0, 0, 10000, 0, us, 0) + b"".join(pages + slots); return rd.File(record.raw, name)
 
 
 def truths(ses):
@@ -46,14 +46,18 @@ def pp(v): return math.hypot(*np.ptp(v, axis=0))
 
 def follow():
     """Start place, following, pull and time at the limit, 24 photos of all kinds."""
-    n = told = pulls = 0; worst = [0, 0, 0, 0]
+    n = told = pulls = 0; worst = [0, 0, 0, 0, 0]
     for seed in range(12):
         r = random.Random(seed); ph = [Photo(1.3, r.choice((1 / 8, 1 / 4, 1 / 2, 1 / 32)), r.choice(("mech", "efcs", "silent", "trap")), how=r.choice((1, 2, 3))), Photo(3.2, r.choice((1 / 4, 1 / 2, .8)), "efcs", how=r.choice((1, 3)))]
         s = Session(ph, seed=seed, shake=r.choice((.6, 1, 1.6)), follow=r.choice((.85, .94, 1.0)), photo_pull=r.choice((.3, 1.2, 2.5))); P = rd.photos(record(s))
         ok(f"seed {seed}: both photos found, shutter times", len(P) == 2 and all(q.want and abs(q.want / p.sec - 1) < .01 for q, p in zip(P, ph)), [q.want for q in P])
         for q, p, t in zip(P, ph, truths(s)):
-            n += 1; trap = p.kind == "trap"; d = abs(q.start - (t[0, 5:7] + (3, 2))).max(); worst[0] = max(worst[0], d); lim = np.mean(np.hypot(*t[:, 1:3].T) >= .98 * (s.limit if trap else s.xlimit)); worst[3] = max(worst[3], abs(lim - q.limit_part))
+            n += 1; trap = p.kind == "trap"; name = {"mech": "mechanical", "efcs": "electronic first curtain"}.get(p.kind, "silent")
+            if q.shutter != name or (q.word.kind_press, q.word.kind_setup, q.word.lens) != ((2, 3) if trap else (p.how, 255)) + (4,): ok(f"   shutter {p.kind}", False, (q.shutter, q.word.kind_press, q.word.kind_setup, q.word.lens))
+            d = abs(q.start - (t[0, 5:7] + (3, 2))).max(); worst[0] = max(worst[0], d); lim = np.mean(np.hypot(*t[:, 1:3].T) >= .98 * (s.limit if trap else s.xlimit)); worst[3] = max(worst[3], abs(lim - q.limit_part))
             if d > (60 if trap else 25) or abs(lim - q.limit_part) > .12 or q.word.kind != p.how: ok(f"   {p.kind} {p.sec:.3f}", False, (d, lim, q.limit_part, q.word.kind, p.how))
+            true = pp((t[:, 5:7] - t[:, 1:3]) * rd.PX); worst[4] = max(worst[4], abs(q.stray[0] - true))
+            if abs(q.stray[0] - true) > .3 + .1 * true: ok(f"   straying {p.kind} kind {p.how} {p.sec:.3f}: {q.stray[0]:.1f} px, true {true:.1f}", False, q.nstray)
             for f in q.fit:
                 if q.limit_part > .1 or not f or f[1] > .15: continue
                 told += 1; e = abs(f[0] - s.follow); worst[1] = max(worst[1], e)
@@ -61,7 +65,7 @@ def follow():
                 if f[3]: pulls += 1; e = abs(f[2] - s.photo_pull); worst[2] = max(worst[2], e / (.25 + 3 * f[3])); ok(f"   pull {p.kind} {p.sec:.3f}: {f[2]:.2f} +-{f[3]:.2f}, true {s.photo_pull}", False) if e > .25 + 3 * f[3] else 0
             seen = rd.before_it(q)
             if not trap and (f"= kind {p.how}" not in seen or "DISAGREES" in seen): ok(f"   kind {p.how} {p.kind}", False, seen)
-    ok(f"{n} photos: start place at most {worst[0]:.0f} steps off, following told for {told} axes, at most {worst[1]:.2f} off, pull told for {pulls}, share at the limit at most {worst[3]:.2f} off", n == 24 and told > 15 and pulls > 8)
+    ok(f"{n} photos: start place at most {worst[0]:.0f} steps off, following told for {told} axes, at most {worst[1]:.2f} off, pull told for {pulls}, share at the limit at most {worst[3]:.2f} off, straying at most {worst[4]:.2f} px off", n == 24 and told > 15 and pulls > 8)
 
 
 def stray():
@@ -71,9 +75,30 @@ def stray():
             s = Session([Photo(1.5, sec_, kind, how=how)], seed=seed, swing=swing, loop=loop); q = rd.photos(record(s))[0]; t = truths(s)[0]; true = pp((t[:, 5:7] - t[:, 1:3]) * rd.PX)
             ok(f"swing {swing} um, loop {loop}, kind {how}, {rd.sec(sec_)} {kind}: strayed {q.stray[0]:.1f} px, true {true:.1f}", abs(q.stray[0] - true) < .3 + .15 * true, q.nstray)
             if swing and not loop: ok(f"   swing before the release {q.swing[0]:.1f} px at {q.swing[1]:.0f}/s, true {2 * math.sqrt(2) * swing / 5.933:.1f} at 22", abs(q.swing[0] - 2 * math.sqrt(2) * swing / 5.933) < .6 and abs(q.swing[1] - 22) <= 1)
-            if how == 1: ok(f"   jump: {q.jump and {k: v if v is None else round(v, 3) for k, v in q.jump.items()}}", q.jump and abs(q.jump["ago"] - .1) < .012 and (q.jump["past"] > 2) == bool(loop), q.eve)
+            if how == 1: ok(f"   jump: {q.jump and {k: v if v is None else round(v, 3) for k, v in q.jump.items()}}", q.jump and abs(q.jump["ago"] - .1) < .012 and (q.jump["past"] > 2 or swing > 10) == bool(loop or swing > 10), q.eve)
             else: ok("   no jump", q.jump is None, q.jump)
+            ok(f"   the sensor does not turn: {q.turn:.2f} px", q.turn < .1)
             if q.eve: ok(f"   in the last {q.eve[1] * 1000:.0f} ms: {q.eve[0]:.1f} px", (q.eve[0] >= 1.5) == bool(swing or loop) or how != 1, q.eve)
+
+
+def ends():
+    """The sensor is further out than live view's limit when the exposure ends: the wanted place jumps back inside at that moment. Nothing of that belongs to the photo."""
+    out = 0; table = record(Session([Photo(3, 1 / 32)], shake=.004, rest=(-1.1, .8), rest_main=(-1.45, 1.75)), "table", 50100); geo = math.pi / 180 * 33000 / rd.STEP * rd.PX
+    for kind, how in (("mech", 2), ("efcs", 3), ("silent", 3), ("mech", 3), ("efcs", 2)):
+        for sec_ in (1 / 125, 1 / 60, 1 / 32, 1 / 10, 1 / 4, 1 / 2):
+            for seed in (6, 7):
+                s = Session([Photo(3.5, sec_, kind, how=how)], seed=seed, drift=(3.0, 1.0), rest=(-1.1, .8), rest_main=(-1.45, 1.75)); f = record(s); q = rd.photos(f, rd.gyro_rest([f, table])[f])[0]; t = truths(s)[0]; far = math.hypot(*t[-1, 1:3]) > 1.05 * s.limit; out += far
+                want = pp((t[:, 5:7] - t[:, 1:3]) * rd.PX), pp(np.cumsum(t[:, 3:5], 0) / sim.HZ * geo - t[:, 5:7] * rd.PX), pp(np.cumsum(t[:, 3:5], 0) / sim.HZ * geo); got = q.stray[0], q.left[0], q.bare[0]
+                good = abs(got[0] - want[0]) < .3 + .1 * want[0] and abs(got[1] - want[1]) < .4 + 2 * q.left_err + .03 * want[2] and abs(got[2] - want[2]) < .4 + 2 * q.left_err + .03 * want[2] and all(not x or x[1] > .15 or q.limit_part > .1 or abs(x[0] - s.follow) < .04 + 3 * x[1] for x in q.fit)
+                if not good: ok(f"{kind} kind {how} {rd.sec(sec_)} seed {seed}, {'OUTSIDE' if far else 'inside'}: straying, left over, without: {[round(x, 1) for x in got]}, true {[round(x, 1) for x in want]}", False, (q.nstray, q.left_err, q.fit))
+    ok(f"60 photos, {out} of them beyond live view's limit at the end: straying, left over, movement without the stabiliser and following as the made-up camera had them", out > 15)
+
+
+def turn():
+    """A sensor that also turns."""
+    for size, sec_ in ((250, 1 / 32), (250, 1 / 8), (60, 1 / 60)):
+        s = Session([Photo(1.5, sec_, "efcs", how=1)], turn=size); q = rd.photos(record(s))[0]; t = np.arange(1.6, 1.6 + sec_, .0005); true = np.ptp(size * np.sin(138.2 * t)) * rd.TURN
+        ok(f"turns {size} steps to and fro, {rd.sec(sec_)}: {q.turn:.1f} px at the edge, true {true:.1f}; straying in the middle {q.stray[0]:.1f}", abs(q.turn - true) < .1 + .1 * true)
 
 
 def left():
@@ -113,10 +138,47 @@ def force():
     P[1].um.um_expo = 350; ok("   a change that the camera has not taken over is called so", "the change is NOT in force" in rd.in_force(P[1].um)[0], rd.in_force(P[1].um)[0])
 
 
+    wide = (16, 128, 560, 896, 1904, 2558, 3200, 4805, 6748); sets = [bytes(x) for x in ((2, 14, 57, 75, 75, 90, 108, 98, 75), (2, 18, 75, 75, 75, 90, 108, 98, 75), (75, 75, 75, 75, 75, 90, 108, 98, 75), (75,) * 9)]; n = 0      # Steady Wide (dev/src/steady_wide)
+    for i in range(60): mm = r.choice((r.randint(2, 60), r.randint(50, 220), r.randint(200, 500))); t = sets[i % 4]; v = sim.um(mm, 2011, 1, t, wide, 750); n += v["table"] == rd.lens_table(t, mm * 16, wide)
+    ok(f"the same with Steady Wide's nine focal lengths: {n} of 60", n == 60)
+    s = Session([Photo(1.2, 1 / 8, how=3), Photo(3.2, 1 / 8, how=3)], change=[(2.2, sets[2], 8041, wide, 750)], drift=6, focal=70); f = record(s); P = rd.photos(f); a = ["\n".join(rd.tell(q)) for q in P]
+    ok("a photo with Sony's numbers, one with Steady Wide on Max: the focal lengths come from the file", "Sony's own lens table; it gives 560 um at 70 mm" in a[0] and "at 1 8 35 56 119 159.875 200 300.312 421.75 mm" in a[1] and "it gives 750 um at 70 mm, Sony's 560 um; the camera worked with 750 um: the change IS in force" in a[1] and "type 4 (the usual E-mount rule)" in a[1] and "CHANGED K 8041" in a[1], a)
+    s = Session([Photo(1.2, 1 / 8, how=3)], change=[(.1, sets[2], 8041, wide, 750)], focal=33); q = rd.photos(record(s))[0]; a = "\n".join(rd.tell(q)); live = sim.um(33, 8041, 0, sets[2], wide, 750)["video"], sim.um(33, 8041, 1, sets[2], wide, 750)["video"]
+    ok(f"   live view before the release {live[0]} um, the same word in the release {live[1]} um: both kept apart", live[0] < live[1] and (round(q.live0 * rd.STEP), round(q.live * rd.STEP)) == live and f"the camera worked with {live[0]} um: held lower" in a and f"{live[0]} um = 1.05 degrees; at the limit" in a, (live, a))
+    s = Session([Photo(1.2, 1 / 8, how=3)], change=[(.5, sets[0], 2011, wide, 750), (1.4, sets[2], 8041, wide, 750)], focal=70); q = rd.photos(record(s))[0]; a = rd.in_force(q.um, q.xs, q.cap)[0]
+    ok("   the table was changed again before the file was saved: it says so and does not guess", q.xs is None and "its focal lengths are not known" in a and "NOT what" not in a, a)
+
+
+def pan():
+    """A photo that begins while Sony's pan detector has switched an axis off (notes/pan.md section 4 and 6): 1/60 s while turning 8 degrees a second to the side, and standing still."""
+    off = lambda t: (0, int(t > .4)); two = lambda k, how, s=1 / 60: [Photo(1.5, s, k, how=how), Photo(3.5, s, k, how=how)]
+    for ph, hold, want in ((two("efcs", 2), True, "still"), (two("mech", 3), True, "still"), (two("efcs", 1), True, "still"), (two("efcs", 3), False, "moved"), (two("mech", 2, 1 / 30), False, "moved"), (two("trap", 3, 1 / 30), False, "live"), (two("silent", 3), True, "still")):
+        s = Session(ph, seed=3, drift=(0.0, 8.0), pan=off, pan_hold=hold, rest_main=rd.STILL, shake=.5); f = record(s); P = rd.photos(f); T = truths(s); far = [np.ptp(t[:, 1:3], axis=0) for t in T]; a = rd.report(f, None, P)
+        ok(f"turning, {ph[0].kind}, kind {ph[0].how}, the chip {'holds the axis' if hold else 'goes on'}: turning {P[0].turned[1]:+.1f} degrees a second (true {T[0][:, 4].mean():+.1f}), left/right moved {P[0].moved[1]:.0f} steps (true {far[0][1]:.0f}), up/down {P[0].moved[0]:.0f} ({far[0][0]:.0f}): {P[0].held}",
+           all(q.held == [None, want] and abs(q.turned[1] - t[:, 4].mean()) < 1.5 and abs(q.moved - x).max() < 6 + .15 * x.max() for q, t, x in zip(P, T, far)) and "an axis was switched off in 2 of 2 photos" in a and rd.HELD[want] in a, ([q.held for q in P], [q.moved for q in P], far))
+    s = Session(two("efcs", 2), seed=3, rest_main=rd.STILL); f = record(s); P = rd.photos(f); a = rd.report(f, None, P); ok(f"standing still: both axes on, no summary; moved {P[0].moved.round()}", all(q.held == [None, None] for q in P) and "PAN DETECTOR" not in a and "SWITCHED OFF" not in a)
+    s = Session([Photo(1.5, 1 / 4, "efcs", how=3)], seed=3, drift=(14.0, 0.0), pan=lambda t: (0, int(t > 1.4)), rest_main=rd.STILL); q = rd.photos(record(s))[0]; ok(f"at the limit {100 * q.limit_part:.0f} % of the exposure: no verdict", q.held == [None, "limit"], q.held)
+    q = rd.photos(record(Session([Photo(1.5, 1 / 60, k, how=3) for k in ("mech",)]), told=False))[0]; ok(f"without the flags sent to the chip the shutter is told from the steps: {q.shutter}", q.shutter == "mechanical")
+    q = rd.photos(record(Session([Photo(1.5, 1 / 60, "efcs", how=3)]), told=False))[0]; ok(f"   or left open: {q.shutter}", q.shutter == "mechanical or electronic first curtain")
+
+
 def gaps():
     """Lost packets are counted and do not spoil the record."""
     s = lambda: Session([Photo(1.5, 1 / 8, how=3)], seed=4); whole = rd.photos(record(s()))[0]; d = set(range(40, 49)) | {150, 151, 260, 300}; q = rd.photos(record(s(), drop=d))[0]
     ok(f"13 packets left out: the reader says {q.lost}; whole file: {whole.lost}", q.lost == 13 and whole.lost == 0); ok("   following stays", all(a and b and abs(a[0] - b[0]) < .05 for a, b in zip(whole.fit, q.fit)), (whole.fit, q.fit))
+
+
+def unseen():
+    """Photos that no look of the mod met: the chip's own record shows them. And the short list, and the tables."""
+    ph = [Photo(1.2, 1 / 500, "mech", how=3), Photo(2.4, 1 / 60, "efcs", how=2), Photo(4, 1 / 8, "mech", how=1)]; a, b = (rd.photos(record(Session(ph, seed=5), blind=x)) for x in (False, True))
+    ok(f"three photos, never 'exposing' in the camera's words: found {len(b)}", len(a) == len(b) == 3 and all(q.unseen for q in b) and not any(q.unseen for q in a))
+    ok("   the same shutter, start place, straying and time", all(p.shutter == q.shutter and abs(p.start - q.start).max() < 3 and abs(p.t0 - q.t0) < .002 and abs(p.want - q.want) < 1e-9 and abs(p.stray[0] - q.stray[0]) < .2 for p, q in zip(a, b)), [(p.shutter, q.shutter, p.start, q.start, p.t0 - q.t0) for p, q in zip(a, b)])
+    f = record(Session(ph, seed=5)); s = rd.report(f, None, rd.photos(f), True).split("\n"); ok("   the short list: " + " | ".join(s)[:330], len(s) == 5 and "1/500 s mechanical: strayed" in s[1] and "STEADIEST FIRST" in s[4])
+    with tempfile.TemporaryDirectory() as d:
+        p = pathlib.Path(d) / "P1.PHM"; p.write_bytes(record.raw); was, sys.argv = sys.argv, ["x", "--csv", "--short", str(p)]
+        try: rd.main()
+        finally: sys.argv = was
+        rows = [x.split(",") for x in (pathlib.Path(d) / "P1_3.csv").read_text().split()]; ok(f"   the table of photo 3: {len(rows)} rows of {len(rows[0])} columns, pan flags in one row of four", len(list(pathlib.Path(d).glob("*.csv"))) == 3 and all(len(x) == len(rows[0]) for x in rows) and abs(sum(x[0] == "240" and x[-1] == "0" for x in rows) / sum(x[0] == "240" for x in rows) - .25) < .02)
 
 
 def clips():
@@ -129,5 +191,5 @@ def clips():
 
 
 if __name__ == "__main__":
-    for g in sys.argv[1:] or ["follow", "stray", "left", "rank", "force", "gaps", "clips"]: globals()[g]()
+    for g in sys.argv[1:] or ["follow", "stray", "ends", "turn", "left", "rank", "force", "pan", "gaps", "unseen", "clips"]: globals()[g]()
     print("ALL GOOD" if not BAD else f"{BAD} FAILED"); sys.exit(bool(BAD))

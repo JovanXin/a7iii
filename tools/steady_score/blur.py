@@ -5,6 +5,7 @@ Smear lowers fine detail by a known law. For a camera path with spread S (2 x 2 
 frequency f falls by exp(-4 pi^2 f' S f) as long as the loss is not too large. So: the power spectrum of the photo divided by that of the sharp
 photo, same piece of the subject; the subject, the lens and the camera's processing cancel. The spread is given as the length in pixels of a
 straight, even smear with the same spread: length = sqrt(12 x spread). Works from coarse (1/16 size) to fine."""
+import math
 import numpy as np
 import meta
 
@@ -22,10 +23,29 @@ class Pic:
     def __init__(self, path=None, m=None, raw=None, lum=None):
         self.m = m if m is not None else (meta.read(path, 1 << 20) if path else {})
         self.note, self.cache, self.scale, self.black = "", {}, 1.0, 0.0
-        self.raw, self.lum = raw, lum                                    # raw: Bayer; lum: linear 0..1
-        if raw is None and lum is None:
+        self._raw, self._lum, self.given = raw, lum, raw is not None or lum is not None
+        if not self.given:
             self._open()
-        self.h, self.w = (self.raw if self.raw is not None else self.lum).shape
+        self.is_raw = self._raw is not None
+        self.h, self.w = (self._raw if self.is_raw else self._lum).shape
+
+    @property
+    def raw(self):                                                       # Bayer values; None for a JPG
+        if self.is_raw and self._raw is None:
+            self._open()
+        return self._raw
+
+    @property
+    def lum(self):                                                       # light, 0..1; None for a raw
+        if not self.is_raw and self._lum is None:
+            self._open()
+        return self._lum
+
+    def rest(self):
+        """Keeps the small versions only; the rest is read again when needed."""
+        self.cache = {k: v for k, v in self.cache.items() if k >= 3}
+        if not self.given:
+            self._raw = self._lum = None
 
     def _open(self):
         m = self.m
@@ -36,7 +56,7 @@ class Pic:
             if sub and t.val(sub[0x103]) == 1:
                 w, h = t.val(sub[0x100]), t.val(sub[0x101])
                 x = np.memmap(m["path"], "<u2", "r", t.val(sub[0x111]), (h, w))
-                self.raw, self.black = (x[12:4012, 24:6024] if (w, h) == (6048, 4024) else x[:h // 2 * 2, :w // 2 * 2]), 512.0
+                self._raw, self.black = (x[12:4012, 24:6024] if (w, h) == (6048, 4024) else x[:h // 2 * 2, :w // 2 * 2]), 512.0
                 return
             p = m["path"].with_suffix(".JPG")
             if p.exists():
@@ -61,12 +81,12 @@ class Pic:
         a = np.asarray(im)
         self.scale = 6000 / w if w < 5000 else 1.0                       # sensor pixels per picture pixel
         s = np.arange(256) / 255
-        self.lum = np.where(s < .04, s / 12.92, ((s + .055) / 1.055) ** 2.4).astype(np.float32)[a[:h // 16 * 16, :w // 16 * 16]]
+        self._lum = np.where(s < .04, s / 12.92, ((s + .055) / 1.055) ** 2.4).astype(np.float32)[a[:h // 16 * 16, :w // 16 * 16]]
 
     def level(self, k):
         """The whole picture, averaged over 2^k x 2^k sensor pixels (k >= 1)."""
         if k not in self.cache:
-            if k == 1 and self.raw is not None:
+            if k == 1 and self.is_raw:
                 x = (self.raw[0::2, 1::2].astype(np.float32) + self.raw[1::2, 0::2]) / 2 - self.black
             else:
                 p = self.lum if k == 1 else self.level(k - 1)
@@ -86,12 +106,9 @@ class Pic:
         i, j = (int(round(y)) - N // 2) // 2 * 2, (int(round(x)) - N // 2) // 2 * 2
         if i < 0 or j < 0 or i + N > self.h or j + N > self.w:
             return None, None
-        if self.raw is not None:
+        if self.is_raw:
             return self.raw[i:i + N, j:j + N].astype(np.float32) - self.black, GREEN
         return self.lum[i:i + N, j:j + N], None
-
-    def drop(self):
-        self.cache = {}
 
 
 # ---- where is the same piece of the subject ----
@@ -179,7 +196,30 @@ def align(ref, pic):
         return None
     mp = Map(p, mid, mid2)
     mp.good, mp.of, mp.err = int(good.sum()), n, float(np.median(e[good]))
-    return mp
+    v = [alike(ref, pic, mp, y, x) for y in np.linspace(500, ref.h - 500, 4) for x in np.linspace(500, ref.w - 500, 6)]
+    v = [q for q in v if q is not None]
+    mp.like = float(np.median(v)) if v else 0.0
+    return mp if mp.like > .5 else None                                  # something fits everywhere, also between photos of different things: then this is about 0
+
+
+def alike(ref, pic, mp, y, x, k=4, m=40):
+    """How alike the two photos are round (y, x) once laid onto each other, coarse structure only: 1 the same, 0 nothing in common. None: nothing to see there."""
+    s = 1 << k
+    a, b = ref.level(k), pic.level(k)
+    i, j = int(round(y / s)) - m // 2, int(round(x / s)) - m // 2
+    if min(i, j) < 0 or i + m > a.shape[0] or j + m > a.shape[1]:
+        return None
+    Y, X = np.meshgrid(np.arange(i, i + m) * s, np.arange(j, j + m) * s, indexing="ij")
+    ty, tx = mp(Y, X)
+    ty, tx = ty / s, tx / s
+    if ty.min() < 1 or tx.min() < 1 or ty.max() >= b.shape[0] - 3 or tx.max() >= b.shape[1] - 3:
+        return None
+    w = np.outer(np.hanning(m), np.hanning(m))
+    u, v = a[i:i + m, j:j + m], _moved(b, ty, tx)
+    if u.std() < .012 * max(float(u.mean()), 1e-9):
+        return None
+    u, v = (u - (u * w).sum() / w.sum()) * w, (v - (v * w).sum() / w.sum()) * w
+    return float((u * v).sum() / math.sqrt(max((u * u).sum() * (v * v).sum(), 1e-30)))
 
 
 # ---- spectra ----
@@ -222,8 +262,9 @@ def _floor(P, quin):
     return max(min(float(P[zone & (s == i)].mean()) for i in range(6)), 1e-30)
 
 
-def fit(Pr, Pt, nr, nt, tiles, quin, fmax=.43):
-    """Spread (2 x 2, pixels of this level, squared), the uncertainty of its total, and how many cells were used."""
+def fit(Pr, Pt, nr, nt, tiles, quin, con=(0.0, .08), fmax=.43):
+    """Spread (2 x 2, pixels of this level, squared), the uncertainty of its total, how many cells were used, and the contrast of pic against ref
+    (natural log of its power). con: what is known of that contrast before, and how well."""
     cell = _cells(quin)
     use = cell >= 0
     c = cell[use]
@@ -237,63 +278,197 @@ def fit(Pr, Pt, nr, nt, tiles, quin, fmax=.43):
     y = np.log(np.maximum(pt, .05 * nt) / np.maximum(pr, 1e-30))
     X = np.c_[np.ones(len(n)), -4 * np.pi ** 2 * fx2, -8 * np.pi ** 2 * fxy, -4 * np.pi ** 2 * fy2]
     eff = np.maximum(n * max(tiles, 1) * .5, 1)
-    pred = np.zeros(len(n))
+    pred, b = np.full(len(n), con[0]), np.array([con[0], 0, 0, 0])
     for it in range(16):
         if it == 0:
             k = ok & (rr < .06)                                          # start where every smear still leaves something
         else:
-            k = ok & (pred > np.log(.16)) & (np.exp(pred) * pr > 1.2 * nt)
+            k = ok & (pred - b[0] > np.log(.16)) & (np.exp(pred) * pr > 1.2 * nt)
         if k.sum() < 8:
             k = ok & (rr <= np.sort(rr[ok])[7] + 1e-9)
-        sr, st = pr / nr, np.maximum(np.exp(np.minimum(pred, 0)) * pr / nt, .05)
+        sr, st = pr / nr, np.maximum(np.exp(np.minimum(pred, max(b[0], 0))) * pr / nt, .05)
         var = 2 / eff * (1 + 1 / st) ** 2 + 2 / eff * (1 + 1 / np.maximum(sr, .05)) ** 2 + .05 ** 2
         w = np.where(k, 1 / np.sqrt(var), 0)
-        A = np.vstack([X * w[:, None], [1 / .08, 0, 0, 0]])              # brightness is already divided out: the constant stays near 0
-        Y = np.r_[y * w, 0]
+        A, Y = np.vstack([X * w[:, None], [1 / con[1], 0, 0, 0]]), np.r_[y * w, con[0] / con[1]]
         b = np.linalg.lstsq(A, Y, rcond=None)[0]
         new = X @ b
-        if it > 3 and np.abs(np.exp(new) - np.exp(pred))[ok].max() < 1e-3:
+        if it > 3 and np.abs(np.exp(np.clip(new, -40, 40)) - np.exp(pred))[ok].max() < 1e-3:
             break
-        pred = new if it < 2 else .5 * (new + pred)
+        pred = np.clip(new if it < 2 else .5 * (new + pred), -40, 40)
     C = np.linalg.pinv(A.T @ A)
     e = Y - A @ b
     s2 = max(1.0, float((e ** 2).sum() / max((w > 0).sum() - 4, 1)))
-    return np.array([[b[1], b[2]], [b[2], b[3]]]), float(np.sqrt(max(s2 * (C[1, 1] + C[3, 3] + 2 * C[1, 3]), 0))), int((w > 0).sum())
+    return np.array([[b[1], b[2]], [b[2], b[3]]]), float(np.sqrt(max(s2 * (C[1, 1] + C[3, 3] + 2 * C[1, 3]), 0))), int((w > 0).sum()), float(b[0])
+
+
+# ---- JPGs: the camera's noise reduction leaves blotches that look like detail. They differ from photo to photo; the subject does not. ----
+def _keys(t):
+    """Weights of the four neighbours for a place t (0..1) between the middle two."""
+    return [((-.5 * t + 1) * t - .5) * t, (1.5 * t - 2.5) * t * t + 1, ((-1.5 * t + 2) * t + .5) * t, (.5 * t - .5) * t * t]
+
+
+_a = np.linspace(0, 1, 33)[:-1]
+_g1 = lambda f: np.mean([sum(w * np.cos(2 * np.pi * f * (j - 1 - t)) for j, w in enumerate(_keys(t))) for t in _a], 0)
+SOFT = _g1(FY) * _g1(FX)                                                 # what moving the picture onto the other one costs in fine detail
+
+
+def _moved(a, y, x):
+    """Picture a at the places y, x (level pixels, not whole numbers)."""
+    i, j = np.floor(y).astype(np.int32), np.floor(x).astype(np.int32)
+    wy, wx = _keys((y - i).astype(np.float32)), _keys((x - j).astype(np.float32))
+    out = np.zeros(y.shape, np.float32)
+    for u in range(4):
+        for v in range(4):
+            out += wy[u] * wx[v] * a[i + u - 1, j + v - 1]
+    return out
+
+
+def _shared(ref, pic, mp, k, places):
+    """Mean of (spectrum of ref) x (spectrum of pic laid onto it): only what both photos show. None if the zone does not fit."""
+    s = 1 << k
+    a, b = (p.level(k) if k else p.lum for p in (ref, pic))
+    I = [(int(round(y / s)) - N // 2, int(round(x / s)) - N // 2) for y, x in places]
+    i0, j0 = min(i for i, _ in I), min(j for _, j in I)
+    i1, j1 = max(i for i, _ in I) + N, max(j for _, j in I) + N
+    Y, X = np.meshgrid(np.arange(i0, i1) * s, np.arange(j0, j1) * s, indexing="ij")
+    ty, tx = mp(Y, X)
+    ty, tx = ty / s, tx / s
+    if ty.min() < 1 or tx.min() < 1 or ty.max() >= b.shape[0] - 3 or tx.max() >= b.shape[1] - 3:
+        return None
+    m = _moved(b, ty, tx)
+    C, own = [], []
+    for i, j in I:
+        t, u = a[i:i + N, j:j + N], m[i - i0:i - i0 + N, j - j0:j - j0 + N]
+        A, B = np.fft.rfft2((t / t.mean() - 1) * WIN), np.fft.rfft2((u / u.mean() - 1) * WIN)
+        C.append(np.conj(A) * B)
+        own.append(_shift(t, u))
+    clear = [o for o in own if o[2] > 9 and math.hypot(o[0], o[1]) < 12]
+    mid = np.median([o[:2] for o in clear], 0) if clear else (0.0, 0.0)
+    out = np.zeros(R.shape)
+    for c, o in zip(C, own):
+        d = o[:2] if o[2] > 9 and math.hypot(o[0] - mid[0], o[1] - mid[1]) < 3 else mid
+        out += (c * np.exp(2j * np.pi * (FY * d[0] + FX * d[1]))).real
+    return out / len(C) / SOFT
+
+
+def fit_shared(Pr, Pt, C, tiles, con=(0.0, .08), fmax=.36):
+    """As fit(), without knowing the noise: only that it is about as strong in both photos. With S the subject, h the loss by smear, N the noise:
+    Pr = S + N, Pt = S h^2 + N, C = S h  ->  h^2 + q h - 1 = 0 with q = (Pr - Pt) / C."""
+    cell = _cells(False)
+    use = cell >= 0
+    c = cell[use]
+    n = np.bincount(c, minlength=(len(RAD) - 1) * NS).astype(float)
+    Z = lambda v: np.bincount(c, v[use], minlength=len(n)) / np.maximum(n, 1)
+    pr, pt, cr = Z(Pr), Z(Pt), Z(C)
+    fx2, fxy, fy2, rr = Z(FX * FX), Z(FX * FY), Z(FY * FY), Z(R)
+    eff = np.maximum(n * max(tiles, 1) * .5, 1)
+    err_c = np.sqrt(pr * pt / eff)                                       # chance alone gives this much in common
+    ok = (n >= 1) & (rr < fmax) & (cr > 3 * err_c)
+    if ok.sum() < 8:
+        return None
+    q = (pr - pt) / np.maximum(cr, 1e-30)
+    h = (-q + np.sqrt(q * q + 4)) / 2
+    y = 2 * np.log(np.clip(h, 1e-3, 50))
+    X = np.c_[np.ones(len(n)), -4 * np.pi ** 2 * fx2, -8 * np.pi ** 2 * fxy, -4 * np.pi ** 2 * fy2]
+    pred, b = np.full(len(n), con[0]), np.array([con[0], 0, 0, 0])
+    for it in range(16):
+        k = ok & ((rr < .06) if it == 0 else (pred - b[0] > np.log(.16)))
+        if k.sum() < 8:
+            k = ok & (rr <= np.sort(rr[ok])[7] + 1e-9)
+        hh = np.exp(np.clip(pred, -6, 2) / 2)
+        S = cr / hh
+        noise = np.clip(pr - S, .02 * pr, None)
+        st = np.maximum(S * hh ** 2 / noise, .02)
+        var = 2 / eff * (1 + 1 / st) ** 2 + .05 ** 2 + (.25 / st) ** 2   # .25: the noise of two photos is not exactly alike
+        w = np.where(k, 1 / np.sqrt(var), 0)
+        A, Y = np.vstack([X * w[:, None], [1 / con[1], 0, 0, 0]]), np.r_[y * w, con[0] / con[1]]
+        b = np.linalg.lstsq(A, Y, rcond=None)[0]
+        new = X @ b
+        if it > 3 and np.abs(np.exp(np.clip(new, -40, 40)) - np.exp(pred))[ok].max() < 1e-3:
+            break
+        pred = np.clip(new if it < 2 else .5 * (new + pred), -40, 40)
+    V = np.linalg.pinv(A.T @ A)
+    e = Y - A @ b
+    s2 = max(1.0, float((e ** 2).sum() / max((w > 0).sum() - 4, 1)))
+    return np.array([[b[1], b[2]], [b[2], b[3]]]), float(np.sqrt(max(s2 * (V[1, 1] + V[3, 3] + 2 * V[1, 3]), 0))), int((w > 0).sum()), float(b[0])
 
 
 def _places(ref, k, where):
-    """Middles of the pieces to look at: the middle of the picture, or one corner (-1 or 1, -1 or 1)."""
+    """Middles of the pieces to look at round a zone (y, x, half its size), overlapping by half, all inside the picture."""
     size, step = N << k, (N << k) // 2
-    if where == "middle":
-        hy, hx = min(ref.h / 2 - size / 2 - 2, max(640, size)), min(ref.w / 2 - size / 2 - 2, max(640, size))
-        f = lambda c, h: np.arange(-(h // step), h // step + 1) * step + c
-        return [(y, x) for y in f(ref.h / 2, hy) for x in f(ref.w / 2, hx)]
-    m = {0: 4, 1: 2}.get(k, 1)
-    return [(ref.h / 2 + where[0] * (ref.h / 2 - size / 2 - 8 - i * step), ref.w / 2 + where[1] * (ref.w / 2 - size / 2 - 8 - j * step))
-            for i in range(m) for j in range(m)]
+    where, out = where or (ref.h / 2, ref.w / 2, 640), []                # nothing named: the middle of the picture
+    for c, full in ((where[0], ref.h), (where[1], ref.w)):
+        a, b = size / 2 + 2, full - size / 2 - 2
+        reach = max(where[2], step * .99)
+        lo, hi = min(max(c - reach, a), b), max(min(c + reach, b), a)
+        n = int((hi - lo) / step + .02)
+        out.append([(lo + hi) / 2 + (i - n / 2) * step for i in range(n + 1)])
+    return [(y, x) for y in out[0] for x in out[1]]
 
 
-def smear(ref, pic, mp, where="middle"):
-    """dict: length (longest direction), across, total (both), angle, err (of total), level; sensor pixels. None if it cannot be judged."""
-    best = None
-    for k in range(4 if where == "middle" else 2, -1, -1):
+def refine(ref, pic, mp, y, x):
+    """The map, put right for one zone: wide lenses bend, a turned camera sees another perspective."""
+    k, s, m = 2, 4, 128
+    a, b = ref.level(k), pic.level(k)
+    i, j = int(np.clip(y / s - m / 2, 0, a.shape[0] - m)), int(np.clip(x / s - m / 2, 0, a.shape[1] - m))
+    cy, cx = (i + m / 2) * s, (j + m / 2) * s
+    ty, tx = mp(cy, cx)
+    u, v = int(round(ty / s)) - m // 2, int(round(tx / s)) - m // 2
+    if min(u, v) < 0 or u + m > b.shape[0] or v + m > b.shape[1] or a[i:i + m, j:j + m].std() < .012 * max(float(a[i:i + m, j:j + m].mean()), 1e-9):
+        return mp
+    dy, dx, q = _shift(a[i:i + m, j:j + m], b[u:u + m, v:v + m])
+    ey, ex = (u + m / 2 + dy) * s - ty, (v + m / 2 + dx) * s - tx
+    if q < 7 or math.hypot(ey, ex) > 60:
+        return mp
+    new = Map(mp.p + np.array([0, 0, ey, ex]), mp.mid, mp.mid2)
+    new.good, new.of, new.err, new.like = mp.good, mp.of, mp.err, mp.like
+    return new
+
+
+def smear(ref, pic, mp, where=None, top=4):
+    """How far pic is smeared against ref in a zone (y, x, half size; None = the middle). Sensor pixels: length (longest direction), across, total (both),
+    signed (total, below 0 when pic is the sharper one), angle (0 = left/right, 90 = up/down), err (of total), S (the spread itself), level. None if it cannot be judged."""
+    where = where or (ref.h / 2, ref.w / 2, 640)
+    best, con = None, (0.0, .08)                                         # brightness is divided out, so in a raw the contrast is the same
+    if not (ref.is_raw and pic.is_raw):                                  # a JPG exposed otherwise lies on another part of the tone curve: then the contrast has to be measured
+        c = [p.level(3)[max(int(y / 8) - 60, 0):int(y / 8) + 60, max(int(x / 8) - 60, 0):int(x / 8) + 60].mean() for p, (y, x) in ((ref, where[:2]), (pic, mp(*where[:2])))]
+        if abs(math.log2(max(float(c[1]), 1e-6) / max(float(c[0]), 1e-6))) > .25:
+            con = (0.0, .8)
+    for k in range(top, -1, -1):
         s = 1 << k
-        if min(ref.h, ref.w) // s < N or min(pic.h, pic.w) // s < N:
+        if min(ref.h, ref.w) // s < N + 4 or min(pic.h, pic.w) // s < N + 4:
             continue
         pl = [p for p in _places(ref, k, where) if ref.tile(k, *p)[0] is not None and pic.tile(k, *mp(*p))[0] is not None]
         if not pl:
             continue
         Pr, Pt = _power(ref, k, pl), _power(pic, k, [mp(*p) for p in pl])
-        quin = k == 0 and (ref.raw is not None or pic.raw is not None)
-        r = fit(Pr, Pt, _floor(Pr, quin), _floor(Pt, quin), len(pl), quin)
+        quin = k == 0 and (ref.is_raw or pic.is_raw)
+        r = None
+        if not ref.is_raw and not pic.is_raw:
+            C = _shared(ref, pic, mp, k, pl)
+            r = fit_shared(Pr, Pt, C, len(pl), con) if C is not None else None
+        else:
+            r = fit(Pr, Pt, _floor(Pr, quin), _floor(Pt, quin), len(pl), quin, con)
         if r is None:
             continue
-        S, err, n = r
-        lam, vec = np.linalg.eigh(S * s * s)
-        L = np.sqrt(12 * np.maximum(lam, 0))
-        tot = float(np.sqrt(12 * max(lam.sum(), 0)))
-        best = dict(length=float(L[1]) * ref.scale, across=float(L[0]) * ref.scale, total=tot * ref.scale,
-                    angle=float(np.degrees(np.arctan2(vec[1, 1], vec[0, 1])) % 180), err=float(6 * err * s * s / max(tot, .7)) * ref.scale, level=k, cells=n)
-        if L[1] / s > 3.2:                                               # finer steps would only see noise
+        S, err, n, c = r
+        if con[1] > .1:
+            con = (c, .15)                                               # from the coarse look on it is roughly known
+        S = S * s * s * ref.scale ** 2
+        if shape(S)["length"] / s / ref.scale > 13:                      # the coarser look before said less: the thing itself changed between the photos
+            return None
+        best = dict(shape(S), err=float(6 * err * s * s * ref.scale ** 2 / max(math.sqrt(12 * max(np.trace(S), 0)), .7)), level=k, cells=n)
+        if best["length"] / s / ref.scale > 3.2:                         # finer steps would only see noise
             break
+    if best:                                                             # 5 % is what the law of small smears leaves out; JPGs against raws of the same real photos: 15 % and half a pixel
+        a, b = (.5, .15) if not (ref.is_raw and pic.is_raw) else (.15, .05)
+        best["err"] = math.sqrt(best["err"] ** 2 + (a / 2) ** 2 + (b * best["total"] / 2) ** 2)
     return best
+
+
+def shape(S):
+    """The spread (2 x 2, x first) in words of smear."""
+    lam, vec = np.linalg.eigh(S)
+    L, t = np.sqrt(12 * np.maximum(lam, 0)), float(lam.sum())
+    return dict(length=float(L[1]), across=float(L[0]), total=float(math.sqrt(12 * max(t, 0))), signed=float(np.sign(t) * math.sqrt(12 * abs(t))),
+                angle=float(-np.degrees(np.arctan2(vec[1, 1], vec[0, 1])) % 180), S=S)

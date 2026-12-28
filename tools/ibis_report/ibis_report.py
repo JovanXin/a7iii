@@ -3,6 +3,8 @@
 
   ibis_report.py FILE.MLG [more files or folders]                 one report about them
   ibis_report.py --compare ON_FOLDER OFF_FOLDER [--names ON OFF]   two sets side by side (each a file or a folder)
+  ibis_report.py --split FOLDER                                    the same for one folder: wider limit against Sony's limit, sorted by the live
+                                                                   value in each file, so nobody has to remember which clip was which
   --out FOLDER    where report.html and report.txt go (default: ibis_report_out in the current folder)
 
 The .MLG files are only read.  Needs numpy.
@@ -30,8 +32,9 @@ import motion_gyroflow_fast as mf                         # noqa: E402
 UNIT_UM = 1000 / 256      # the stabiliser's own unit of travel, 1/256 mm (notes/travel.md)
 STEP_UM = UNIT_UM / (64 / 3)                              # one step of the sensor's place in the packets, 0.1831 um (from the code; the picture says 0.186)
 USUAL = 0x7A00            # both gain words of this camera. A packet that shows something else there holds other data in these bytes
-GAIN = USUAL / 32768
 DEG = 1 / 17.8            # degrees per second for one step of the 60/s gyro numbers (measured against the picture)
+BANDS = (("quick", 5, 12, 0.4), ("slow", 1, 4, 1.0))        # shakes a second, and the length of the stretches in seconds
+RULE, CAP = 1340 / 256, 500.0                              # Sony's own limit for live view and video: um for every mm of focal length (0.30 degrees), and never more than this (notes/steady_wide.md)
 SPANS = ((1 / 30, "1/30"), (1 / 8, "1/8"), (1 / 4, "1/4"), (1 / 2, "1/2"))
 RNG = 12345
 
@@ -59,24 +62,34 @@ class Clip:
         self.focal = collections.Counter(p[mg.FOCAL] for p in log.pics)
         n, p = np.array(log.number, float), np.array(log.pics, float)
         self.grid = np.arange(self.total * 4 - 3) / 4                    # places among the pictures, 4 in each
-        self.gyro = np.array([mg.smooth(log.number, list(p[:, k]), self.grid) for k in (mg.UP, mg.SIDE)]).T * DEG
-        self.rest = np.median(self.gyro, 0)
         self.n = n
+        self.angle = self.turned(False)                                  # radians, up/down and left/right, from the fast gyro where there is one
+        self.gyro = np.degrees(np.gradient(self.angle, self.beat / 4, axis=0))
+
+    def turned(self, sensor):
+        """The angle at every quarter of a picture, of the camera or (sensor) of what is left of it in the picture."""
+        rows = np.array([r[1:3] for r in mf.speeds(self.log, sensor)])
+        parts = (len(rows) - 1) // self.log.number[-1]
+        a = np.vstack([[0, 0], np.cumsum((rows[1:] + rows[:-1]) / 2, 0)]) * self.beat / parts
+        return np.array([np.interp(self.grid, np.arange(len(a)) / parts, a[:, i]) for i in (0, 1)]).T
 
     def live(self):
         """The live settings in the test data (packet 1, 0x34 to 0x47).  The fast gyro words and the chip's record of a photo can lie
         over these bytes: only packets whose two gain words are the usual ones count, and of those only the bytes no gyro word covers."""
-        rows, self.other = [], 0
+        rows, self.other, words = [], 0, collections.Counter()
         for s, w, d in self.log.packets:
             if w != 1:
                 continue
             v = struct.unpack(">10H", d[0x34:0x48])
+            words[v[3:5]] += 1
             if v[3:5] != (USUAL, USUAL):
                 self.other += 1
                 continue
             over = 2 * d[5] if self.log.mode in mf.SIZE else 0
             rows.append((s, None if over else (v[0] / 16, v[1] * UNIT_UM), None if over > 12 else tuple(65536 - x for x in v[6:10])))
         self.trusted = len(rows)
+        words.pop((USUAL, USUAL), None)
+        self.strange = next(((w, n) for w, n in words.most_common(1) if n > 0.2 * (self.trusted + self.other)), None)     # the same unusual pair again and again: a changed gain?
         self.settings = {}
         for i, name in ((1, "limit"), (2, "photo pull")):
             out = []
@@ -88,6 +101,14 @@ class Clip:
         self.limit_um = float(np.median([b for _, b in lim])) if lim else None
         self.focal_live = float(np.median([a for a, _ in lim])) if lim else None
         self.f = self.focal_live or float(self.focal.most_common(1)[0][0]) or math.nan
+        self.times_sony = float(np.median([b / min(CAP, RULE * a) for a, b in lim if a])) if lim and self.focal_live else None
+        self.lim = None                                                  # the limit at every quarter of a picture, in steps
+        if lim:
+            when = np.array([(q[0] - self.log.start) / self.log.step for q in rows if q[1]])
+            mm = np.array([p[mg.FOCAL] for p in self.log.pics])[np.clip(np.searchsorted(self.n, self.grid, side="right") - 1, 0, None)]
+            self.lim = np.array([b for _, b in lim])[np.clip(np.searchsorted(when, self.grid, side="right") - 1, 0, None)] / STEP_UM
+            after = self.grid > when[-1] + 1                             # the test data ended: still true as long as nobody zooms
+            self.lim[after & (mm != mm[~after][-1])] = math.nan
 
     def sensor(self):
         log = self.log
@@ -108,22 +129,26 @@ class Clip:
         self.good = np.ones(len(self.grid), bool)
         for i in np.nonzero(gap > 1.01)[0]:
             self.good[(self.grid > x[i]) & (self.grid < x[i + 1])] = False
-        top = float(np.percentile(np.hypot(*want.T), 99.7))
-        self.top = top
-        known = self.limit_um / STEP_UM if self.limit_um else None
-        stands = np.mean(np.hypot(*want.T) > 0.985 * top) > 0.015          # it stays there, and does not only pass
-        self.limit_seen = bool(0.92 * known < top < 1.12 * known if known else stands)
-        self.limit = top if self.limit_seen else known or math.inf
-        self.at_limit = float(np.mean(self.r[self.good] > 0.93 * self.limit)) if self.has_place and math.isfinite(self.limit) else math.nan
+        far = np.hypot(*want.T)
+        self.top = top = float(np.percentile(far, 99.7))
+        if self.lim is None:                                             # not in the file: a stop is where the place stays, and does not only pass
+            self.limit_seen = bool(np.mean(far > 0.985 * top) > 0.015)
+            self.lim = np.full(len(self.grid), top if self.limit_seen else math.inf)
+        else:
+            part = self.r / self.lim
+            self.limit_seen = bool(0.92 < np.percentile(part[np.isfinite(part)], 99.7) < 1.12)
+        self.sure = self.good & np.isfinite(self.lim)                    # moments whose limit is known
+        self.at_limit = float(np.mean((self.r > 0.93 * self.lim)[self.sure])) if self.has_place and self.sure.any() else math.nan
 
     def turning(self):
         """Where Sony's program switched an axis off because the camera turned: packet 3, bit 1 of byte 0x45 (up/down) and 0x3f (left/right);
         notes/follow.md section 5 and notes/photo_pull.md.  Then the sensor runs back to the centre whatever the gyro says."""
-        self.off = None
+        self.off, self.till = None, 0
         q = sorted((x, d[0x45] >> 1 & 1, d[0x3F] >> 1 & 1) for x, d in self.log.among([(s, w, d) for s, w, d in self.log.packets if w == 3]).get(3, []))
         if len(q) > 20:
             q = np.array(q, float)
             self.off = np.array([np.interp(self.grid, q[:, 0], q[:, a]) for a in (1, 2)]).T > 0.5
+            self.till = int(min(len(self.grid), 4 * q[-1, 0] + 4))       # the camera keeps 6000 packets, about 25 s; after that nobody knows
 
     def servo(self):
         """Does the real place keep up with the one the chip asks for?  Every whole packet has both (0x30, 0x32 real; 0x7a, 0x7c wanted), so no
@@ -156,74 +181,70 @@ class Clip:
                           far=float(np.percentile(np.hypot(*v[:, :2].T), 99.9)) * STEP_UM)
 
     def follow(self):
-        """speed of the sensor = share x expected x turning speed - pull x place + a constant; where it has room and the camera turns slowly."""
-        self.fol = None
+        """How much of the shake the real place follows, for quick and for slow shake: short stretches without a stop at the limit and with the
+        axis switched on, taken apart by frequency.  100 % keeps the picture still.  How strongly the picture reacts to turning was measured
+        in the picture (LENS): +-4 %, the same for every clip.  Quick shake is not touched by the pull to the centre, slow shake is."""
+        self.fol = {}
         if not self.has_place:
             return
-        expect = math.radians(1) * self.f * 1000 / STEP_UM * GAIN          # steps per degree
-        speed = np.hypot(*(self.gyro - self.rest).T)
-        room = (self.r < 0.88 * self.limit) & self.good
-        H, S = 3, 9                                       # difference over +-H quarters of a picture, both sides smoothed over S of them alike
-        wide = np.convolve(~room, np.ones(2 * H + S), "same") < 0.5
-        slow = wide & (np.convolve(speed, np.ones(S) / S, "same") < 3)
-        dt = 2 * H * self.beat / 4
-        cum = np.vstack([[0, 0], np.cumsum((self.gyro[1:] + self.gyro[:-1]) / 2 * self.beat / 4, 0)])     # angle
-        soft = lambda v: np.array([np.convolve(v[:, i], np.ones(S) / S, "same") for i in (0, 1)]).T
-        cum, place = soft(cum), soft(self.place)
+        per_s, whole = 4 / self.beat, self.f * mg.LENS * 1000 / STEP_UM   # samples a second; steps per radian
+        late = mg.PLACE_LATE if self.many else mg.LIST_PLACE_LATE
+        r = np.random.default_rng(RNG)
+        for name, lo, hi, T in BANDS:
+            L = round(T * per_s)
+            f = np.fft.rfftfreq(L, 1 / per_s)
+            m = (f >= lo) & (f < hi)
+            f, t = f[m], np.arange(L) - (L - 1) / 2
+            for axis, ax in ((0, "up/down"), (1, "left/right")):
+                bad = ~(self.r <= 0.95 * self.lim) | ~self.good
+                if self.off is not None:
+                    bad |= self.off[:, axis]
+                    bad[self.till:] = True
+                at = np.array([i for i in range(0, len(self.grid) - L, L // 4) if not bad[i:i + L].any()], int)
+                sec = (at / per_s).astype(int)
+                some = np.unique(sec)
+                self.fol[name, ax] = q = dict(sure=False, windows=len(at), seconds=len(some))
+                if len(at) < 8 or len(some) < 4:
+                    continue
 
-        def fit(axis, late, q):
-            at = lambda k: np.interp((k * self.beat / 4 - late), np.arange(len(cum)) * self.beat / 4, cum[:, axis])
-            X = np.c_[(at(q + H) - at(q - H)) / dt * expect, place[q, axis], np.ones(len(q))]
-            Y = (place[q + H, axis] - place[q - H, axis]) / dt
-            c = np.linalg.lstsq(X, Y, rcond=None)[0]
-            return 1 - np.var(Y - X @ c) / np.var(Y), c
-        self.fol, r = {}, np.random.default_rng(RNG)
-        lates = np.arange(-0.012, 0.0125, 0.001)
-        for axis, name in ((0, "up/down"), (1, "left/right")):
-            ok = slow if self.off is None else slow & (np.convolve(self.off[:, axis], np.ones(2 * H + S), "same") < 0.5)     # not while the axis is switched off
-            j = np.nonzero(ok[H + S:-H - S])[0] + H + S
-            calm = len(j) / 4 * self.beat
-            if len(j) < 160:
-                self.fol[name] = dict(sure=False, calm=calm)
-                continue
-            block = (j * self.beat / 4 // 1).astype(int)
-            parts = [j[block == b] for b in np.unique(block)]
-            q = [fit(axis, t, j)[0] for t in lates]
-            i = int(np.argmax(q))
-            late = lates[i]
-            if 0 < i < len(q) - 1:
-                d = q[i - 1] - 2 * q[i] + q[i + 1]
-                late += 0.001 * 0.5 * (q[i - 1] - q[i + 1]) / d if d else 0
-            good, c = fit(axis, late, j)
-            more = []
-            for _ in range(60):
-                pick = np.concatenate([parts[k] for k in r.integers(0, len(parts), len(parts))])
-                qq = [fit(axis, t, pick)[0] for t in lates[::2]]
-                more.append((*fit(axis, late, pick)[1][:2], lates[::2][int(np.argmax(qq))]))
-            e = np.std(more, 0)
-            sign = np.sign(c[0]) or 1
-            self.fol[name] = dict(calm=calm, share=abs(c[0]), share_e=e[0], pull=-c[1], pull_e=e[1], late=late + (mg.PLACE_LATE if self.many else mg.LIST_PLACE_LATE), late_e=max(e[2], 0.001), fits=good, sign=sign,
-                                  sure=bool(good > 0.6 and e[0] < 0.12 and len(parts) >= 3))
+                def part(v):
+                    v = np.array([v[i:i + L, axis] for i in at])
+                    v = v - v.mean(1)[:, None] - np.outer(v @ t / (t @ t), t)
+                    return np.fft.rfft(v * np.hanning(L), axis=1)[:, m]
+                X, Y = part(self.angle) * whole, part(self.place)
+                delays = np.arange(-100, 101) * (0.0002 if name == "quick" else 0.0006)
+
+                def fit(i):
+                    w = (np.conj(X[i]) * Y[i]).sum(0)
+                    w = w * (np.sign(w.sum().real) or 1)
+                    turned = (w[None] * np.exp(2j * np.pi * np.outer(delays, f))).sum(1).real
+                    k = int(np.argmax(turned))
+                    return turned[k] / (np.abs(X[i]) ** 2).sum(), delays[k]
+                share, delay = fit(np.arange(len(at)))
+                sign = np.sign((np.conj(X) * Y).sum().real) or 1
+                rest = np.abs(X - sign * Y * np.exp(-2j * np.pi * f * late)) ** 2
+                e = np.std([fit(np.concatenate([np.nonzero(sec == k)[0] for k in r.choice(some, len(some))])) for _ in range(100)], 0)
+                q.update(sure=bool(e[0] < 0.12), share=float(share), share_e=max(0.02, float(e[0])), left=float(math.sqrt(rest.sum() / (np.abs(X) ** 2).sum())), late=float(delay) + late, late_e=max(0.0005, float(e[1])))
 
     def shake(self):
         """How far the picture runs across the sensor while a shutter would be open, with and without what the sensor took out."""
         self.runs = {}
         out = {}
         for on in (False, True):
-            rows = np.array([r[:3] for r in mg.speeds(self.log, on)])
-            w, k = rows[:, 1:3], round(4 / self.beat * 4)     # without what goes on for seconds: the gyro's zero is not known well enough for that
+            v = self.angle + (self.turned(True) - self.angle) * (STEP_UM / 1000 / mg.PLACE_MM) if on else self.angle
+            w = np.diff(v, axis=0)
+            k = round(4 / self.beat * 4)                  # without what goes on for seconds: the gyro's zero is not known well enough for that
             at = np.arange(0, len(w), max(1, k // 16))
             slow = np.array([np.median(w[max(0, i - k // 2):i + k // 2 + 1], axis=0) for i in at])
             w = w - np.array([np.interp(np.arange(len(w)), at, slow[:, i]) for i in (0, 1)]).T
-            out[on] = np.vstack([[0, 0], np.cumsum((w[1:] + w[:-1]) / 2 * np.diff(rows[:, 0])[:, None], 0)]) * self.f * mg.LENS * 1000
+            out[on] = np.vstack([[0, 0], np.cumsum(w, 0)]) * self.f * mg.LENS * 1000
         n = min(len(self.good), len(out[True]))
         for T, name in SPANS:
             k = max(1, round(T / self.beat * 4))
             a = np.arange(0, n - k, max(1, k // 2))
             a = a[[bool(self.good[i:i + k].all()) for i in a]]
             size = {on: np.array([np.hypot(*np.ptp(out[on][i:i + k + 1], axis=0)) for i in a]) for on in out}
-            self.runs[name] = dict(start=a / 4 * self.beat, without=size[False], left=size[True],
-                                   room=np.array([self.r[max(0, i - 1):i + k + 1].max() < 0.93 * self.limit for i in a]))
+            self.runs[name] = dict(start=a / 4 * self.beat, without=size[False], left=size[True])
 
     def peaks(self):
         """Vibration: frequencies that stand out from their surroundings."""
@@ -259,7 +280,7 @@ class Clip:
 
     def pans(self):
         k = max(1, round(0.5 / self.beat * 4))
-        v = np.array([np.convolve(self.gyro[:, i] - self.rest[i], np.ones(k) / k, "same") for i in (0, 1)]).T
+        v = np.array([np.convolve(self.gyro[:, i], np.ones(k) / k, "same") for i in (0, 1)]).T
         s, self.pan, a = np.hypot(*v.T) > 10, [], None
         for i, on in enumerate(np.r_[s, False]):
             if on and a is None:
@@ -270,6 +291,15 @@ class Clip:
                 a = None
 
     # ---- words ----
+    def whose(self):
+        """Whose limit is it?  Tells whether a mod for a wider limit was really at work."""
+        x = self.times_sony
+        return "" if x is None else "Sony's own" if 0.94 < x < 1.06 else f"{x:.1f} times Sony's own" if x > 1 else "less than Sony's rule, so the lens decides"
+
+    def span(self):
+        v = [b for _, (_, b) in self.settings["limit"]]
+        return "not in the file" if not v else f"{v[0]:.0f} µm" if max(v) - min(v) < UNIT_UM / 2 else f"{min(v):.0f} to {max(v):.0f} µm"
+
     def short(self):
         if not self.has_place:
             return "The sensor did not move: SteadyShot was off."
@@ -283,8 +313,9 @@ class Clip:
             say = f"SteadyShot took out about {100 * max(usual, 0):.0f} % of the movement in a usual 1/8 s, and {100 * max(whole, 0):.0f} % over the whole clip with its big movements."
         if math.isfinite(self.at_limit):
             say += f" The sensor was at its limit {100 * self.at_limit:.0f} % of the time."
-        if self.off is not None:
-            say += " Sony switched {} off {:.0f} % of the time, because the camera was turning.".format(*max((("up/down", 100 * self.off[:, 0].mean()), ("left/right", 100 * self.off[:, 1].mean())), key=lambda q: q[1]))
+        if self.off is not None and self.off[:self.till].mean(0).max() > 0.02:
+            ax = int(self.off[:self.till].mean(0).argmax())
+            say += f" Sony switched {('up/down', 'left/right')[ax]} off {100 * self.off[:self.till, ax].mean():.0f} % of the time, because the camera was turning."
         return say
 
     def rows(self):
@@ -297,14 +328,22 @@ class Clip:
         if self.log.mode in mf.SIZE:
             n = sum(len(r[0]) for r in self.log.runs)
             out.append(("Fast gyro", f"{n} readings in {len(self.log.runs)} pieces, {100 * n / (self.total * mf.PER_S[self.log.mode] * self.beat):.1f} % of the clip" if n else "asked for, but no fast words came", M))
+        same = ", never changed" + (f" in the {self.trusted} packets that count" if self.other else "")
         if self.limit_um:
-            a = math.degrees(math.atan(self.limit_um / 1000 / self.f))
-            out.append(("Travel limit, live value", f"{self.limit_um:.0f} µm, which is {a:.2f}° at {self.f:.0f} mm", M))
+            q = self.settings["limit"]
+            deg = lambda f, um: f"{um:.0f} µm ({math.degrees(math.atan(um / 1000 / f)):.2f}° at {f:.0f} mm)" if f else f"{um:.0f} µm"
+            shown = [f"{deg(*v)} from {max(0, t - self.log.start):.1f} s" for t, v in q[:6]] if len(q) > 1 else [deg(*q[0][1]) + same]
+            out.append(("Travel limit, live value", f"{self.whose()[:1].upper() + self.whose()[1:]}: " + "; ".join(shown) + (f"; and {len(q) - 6} more changes" if len(q) > 6 else ""), M))
         q = self.settings["photo pull"]
         if q:
             say = lambda v: "first {} {}, second {} {}".format(*v)
-            shown = [f"{say(v)} from {t:.1f} s" for t, v in q[:6]] if len(q) > 1 else [say(q[0][1]) + ", never changed"]
+            shown = [f"{say(v)} from {max(0, t - self.log.start):.1f} s" for t, v in q[:6]] if len(q) > 1 else [say(q[0][1]) + same]
             out.append(("Photo pull to centre, live value", "; ".join(shown) + (f"; and {len(q) - 6} more changes" if len(q) > 6 else "") + ". Each up/down, left/right; lower is gentler. Live view's own pull is not in the file", M))
+        if self.trusted:
+            out.append(("Gain, live value", f"{USUAL / 32768:.3f} up/down and left/right in the {self.trusted} packets that count" + (", never changed" if not self.other else ""), M))
+        if self.strange:
+            (a, b), n = self.strange
+            out.append(("Gain, unusual value", f"{a / 32768:.3f} up/down, {b / 32768:.3f} left/right in {n} packets: the gain was changed, or these are other data", M))
         if self.other:
             out.append(("Packets left out", f"{self.other} of {self.other + self.trusted} held other data where the live values are", M))
         if not self.has_place:
@@ -316,13 +355,13 @@ class Clip:
             out.append(("Real place against the one asked for", "{:.1f} and {:.1f} % of it, {:.1f} and {:.1f} ms late (up/down, left/right; ± {:.1f} ms)".format(*(100 * x for x in q["size"]), *(1e3 * x for x in q["late"]), 1e3 * max(q["late_e"]))
                         + f"; middle gap {np.median(q['off']):.1f} µm, furthest {q['far']:.0f} µm from the centre", M))
         if self.off is not None:
-            out.insert(-1 if self.keeps else len(out), ("Switched off by Sony because the camera turned", "up/down {:.0f} %, left/right {:.0f} % of the time".format(*(100 * self.off.mean(0))), M))
-        for name, q in (self.fol or {}).items():
-            if "share" not in q:
-                out.append((f"Follows slow shake, {name}", f"can't tell: only {q['calm']:.1f} s of slow turning with room to move and the axis on", C))
-            else:
-                out.append((f"Follows slow shake, {name}", f"{100 * q['share']:.0f} % ± {100 * q['share_e']:.0f}, pull to centre {q['pull']:.1f} ± {q['pull_e']:.1f} per second, {1000 * q['late']:+.1f} ± {1000 * q['late_e']:.1f} ms against the gyro (simple model with one steady pull)"
-                            if q["sure"] else f"can't tell from this clip (the simple model explains {100 * max(0, q['fits']):.0f} % of the movement)", C))
+            out.insert(-1 if self.keeps else len(out), ("Switched off by Sony because the camera turned", "up/down {:.0f} %, left/right {:.0f} % of the time".format(*(100 * self.off[:self.till].mean(0))) + (f" (only the first {self.till / 4 * self.beat:.0f} s: that is all the test data a file can hold)" if self.till < 0.95 * len(self.grid) else ""), M))
+        for name, lo, hi, _ in BANDS:
+            two = [(ax, self.fol[name, ax]) for ax in ("up/down", "left/right")]
+            say = [f"{ax} {100 * q['share']:.0f} ± {100 * q['share_e']:.0f} %, {abs(1000 * q['late']):.1f} ± {1000 * q['late_e']:.1f} ms {'late' if q['late'] > 0 else 'early'}, leaves about {100 * q['left']:.0f} % of it" if q["sure"] else f"{ax} can't tell" for ax, q in two]
+            sure = [q["sure"] for _, q in two]
+            out.append((f"Follows {name} shake ({lo} to {hi} a second)", ("; ".join(say) + ". 100 % = the picture stands still; the scale itself is known to ±4 %" if any(sure) else "can't tell")
+                        + ("" if all(sure) else ": too few moments with room to move and the axis on" if not any(sure) else ". Can't tell = too few moments with room to move and the axis on"), C))
         for name, q in self.runs.items():
             if len(q["left"]) > 3:
                 out.append((f"Picture runs in {name} s", f"usually {np.median(q['left']):.0f} µm with SteadyShot, {np.median(q['without']):.0f} without; on average {np.mean(q['left']):.0f} and {np.mean(q['without']):.0f}", C))
@@ -401,12 +440,13 @@ def compare(A, B, names):
         (la, _, _), (lb, _, _) = A.draw(wa, left, 1), B.draw(wb, left, 1)
         (pa, _, da), (pb, _, db) = A.draw(wa, part), B.draw(wb, part)
         gain, e = math.log2(pb / pa), float(np.std([math.log2(y / x) for x, y in zip(da, db)]))
+        least = max(0.1, 2 * e) + abs(math.log2(a / b)) / 2                   # more shake leaves another share of it, mod or no mod
         if not same:
             say = "can't say: the shake differed too much"
         elif min(sum(map(len, w)) for w in (wa, wb)) < 8:
             say = "too little data (under 8 seconds in one set)"
-        elif abs(gain) < max(0.1, 2 * e):
-            say = f"within the noise ({gain:+.1f} ± {e:.1f} stop)"
+        elif abs(gain) < least:
+            say = f"within the noise ({gain:+.1f} ± {e:.1f} stop; under {least:.1f} would not show)"
         else:
             say = f"{names[0]} is {'better' if gain > 0 else 'worse'} by {abs(gain):.1f} ± {e:.1f} stop{hint}"
         rows.append((f"Left over, {name} s, average", f"{la:.0f} µm, {100 * pa:.0f} % of it", f"{lb:.0f} µm, {100 * pb:.0f} % of it", say))
@@ -418,25 +458,33 @@ def compare(A, B, names):
         return v, (np.arange(len(v)) / 4 * c.beat).astype(int)
 
     def limit(c):
-        if not c.has_place or not math.isfinite(c.limit):
+        if not c.has_place or not c.sure.any():
             return None
-        v, sec = seconds_of(c, (c.r > 0.93 * c.limit).astype(float))
-        return v[c.good], sec[c.good]
-    if all(any(c.has_place and math.isfinite(c.limit) for c in q.clips) for q in (A, B)):
+        v, sec = seconds_of(c, (c.r > 0.93 * c.lim).astype(float))
+        return v[c.sure], sec[c.sure]
+    if all(any(c.has_place and c.sure.any() for c in q.clips) for q in (A, B)):
         (a, ea, _), (b, eb, _) = A.draw(A.seconds(limit), np.mean), B.draw(B.seconds(limit), np.mean)
         rows.append(("Time at the limit", f"{100 * a:.0f} ± {100 * ea:.0f} %", f"{100 * b:.0f} ± {100 * eb:.0f} %", verdict(a, ea, b, eb, 0.02) + tail))
-        if max(a, b) < 0.05:
-            warn.append("The sensor hardly ever reached its limit in these clips, so they can't show what a wider limit brings. Move a little more, for example walk on the spot.")
+        # the pull grows from about half way to the limit on (notes/video_pull.md): nearer to the centre a wider limit changes nothing
+        out = max(np.mean(np.concatenate([(c.r > 0.5 * c.lim)[c.sure] for c in s.clips if c.has_place and c.sure.any()])) for s in (A, B))
+        if out < 0.1:
+            warn.append(f"The sensor was more than half way out for only {100 * out:.0f} % of the time, so these clips can't show what a wider limit brings. Film again with a little more shake, for example with stretched arms.")
     for i, ax in ((0, "up/down"), (1, "left/right")):
-        qa, qb = (s.seconds(lambda c: None if c.off is None else seconds_of(c, c.off[:, i].astype(float))) for s in (A, B))
+        qa, qb = (s.seconds(lambda c: None if c.off is None else seconds_of(c, c.off[:c.till, i].astype(float))) for s in (A, B))
         if qa and qb:
             (a, ea, _), (b, eb, _) = A.draw(qa, np.mean), B.draw(qb, np.mean)
             rows.append((f"Switched off by Sony while turning, {ax}", f"{100 * a:.0f} ± {100 * ea:.0f} %", f"{100 * b:.0f} ± {100 * eb:.0f} %", verdict(a, ea, b, eb, 0.05)))
             if abs(a - b) > max(0.15, 2 * math.hypot(ea, eb)):
                 warn.append(f"Sony switched {ax} off for a very different part of the two sets, because the camera turned more in one. That alone changes what is left over.")
-    get = lambda c: f"{c.limit_um:.0f} µm" if c.limit_um else "not in the file"
-    a, b = (", ".join(sorted({get(c) for c in s.clips})) for s in (A, B))
+    a, b = (", ".join(sorted({c.span() for c in s.clips})) for s in (A, B))
+    wa, wb = (sorted({c.whose() or "not known: Test data was off" for c in s.clips}) for s in (A, B))
     rows.append(("Travel limit, live value", a, b, "the same" if a == b else "different"))
+    rows.append(("Whose limit", ", ".join(wa), ", ".join(wb), "the same" if wa == wb else "different"))
+    for s, w, name in ((A, wa, names[0]), (B, wb, names[1])):
+        if len(w) > 1:
+            warn.append(f"{name} mixes clips with different limits: " + "; ".join(f"{c.name} {c.whose() or 'not known'}" for c in s.clips) + ". Use --split, it sorts them by itself.")
+    if wa == wb == ["Sony's own"]:
+        warn.append("Both sets ran with Sony's own limit. If a mod for a wider limit was meant to be ON in one of them, it was not at work.")
     # a wider limit is only good if the sensor still goes where it is sent
     far = [max((c.keeps["far"] for c in s.clips if c.keeps), default=math.nan) for s in (A, B)]
     if all(map(math.isfinite, far)):
@@ -464,11 +512,11 @@ def compare(A, B, names):
     for ax in ("up/down", "left/right"):
         v = []
         for s in (A, B):
-            q = [c.fol[ax] for c in s.clips if c.fol and c.fol[ax]["sure"]]
-            w = [1 / max(x["share_e"], 0.01) ** 2 for x in q]
+            q = [c.fol["quick", ax] for c in s.clips if c.fol and c.fol["quick", ax]["sure"]]
+            w = [1 / x["share_e"] ** 2 for x in q]
             v.append((100 * np.average([x["share"] for x in q], weights=w), 100 * max(sum(w) ** -0.5, np.std([x["share"] for x in q]) / math.sqrt(len(q)))) if q else (math.nan, math.nan))
-        rows.append((f"Follows slow shake, {ax}", *(f"{x:.0f} ± {e:.0f} %" if math.isfinite(x) else "can't tell" for x, e in v), verdict(*v[0], *v[1], 3)))
-    warn.append("These are recordings of video. Photos use another path in the stabiliser with their own limit, so this says nothing about photos.")
+        rows.append((f"Follows quick shake, {ax}", *(f"{x:.0f} ± {e:.0f} %" if math.isfinite(x) else "can't tell" for x, e in v), verdict(*v[0], *v[1], 3)))
+    warn.append("This is about video and live view. Photos have their own limit in the stabiliser; nothing here tells how sharp a photo gets.")
     return rows, warn
 
 
@@ -500,7 +548,7 @@ def nice(top):
 
 
 def chart(x, series, xunit, yunit, line=None, log=False, height=190):
-    """series: [(name, colour, values)]; line: (value, words)."""
+    """series: [(name, colour, values)]; line: (a value or one for every x, words)."""
     W, L, R, T, Bm = 860, 46, 14, 20, 26
     x = np.asarray(x, float)
     fmt = lambda v: f"{v:.0f}" if v >= 100 else f"{v:.3g}"
@@ -513,7 +561,7 @@ def chart(x, series, xunit, yunit, line=None, log=False, height=190):
         X = lambda v: L + (W - L - R) * np.log10(v / x[0]) / math.log10(x[-1] / x[0])
         xt = [k for k in (1, 2, 5, 10, 20, 50, 100, 200, 300) if x[0] <= k <= x[-1]]
     else:
-        hi = max(max(float(np.nanmax(v)) for _, _, v in series), line[0] if line else 0) * 1.05 or 1.0
+        hi = max(max(float(np.nanmax(v)) for _, _, v in series), float(np.nanmax(line[0])) if line else 0) * 1.05 or 1.0
         st, Y = nice(hi), lambda v: T + (height - T - Bm) * (1 - v / hi)
         ticks = [k * st for k in range(int(hi / st) + 1)]
         x0 = 0.0 if x[0] < 0.05 * x[-1] else float(x[0])
@@ -523,9 +571,8 @@ def chart(x, series, xunit, yunit, line=None, log=False, height=190):
     o = [f'<line x1="{L}" x2="{W - R}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="var(--line)"/><text x="{L - 6}" y="{Y(t) + 4:.1f}" text-anchor="end">{fmt(t)}</text>' for t in ticks]
     o += [f'<text x="{X(t):.1f}" y="{height - 8}" text-anchor="middle">{fmt(t)}</text>' for t in xt]
     o.append(f'<text x="{L}" y="11">{yunit}</text><text x="{W - R}" y="{height + 6}" text-anchor="end">{xunit}</text>')
-    if line:
-        o.append(f'<line x1="{L}" x2="{W - R}" y1="{Y(line[0]):.1f}" y2="{Y(line[0]):.1f}" stroke="var(--soft)" stroke-dasharray="5 4"/><text x="{W - R}" y="11" text-anchor="end">– – {line[1]}</text>')
-    for _, col, v in series:
+
+    def path(v):
         d, pen = [], "M"
         for a, b in zip(X(x), Y(np.asarray(v, float))):
             if math.isfinite(b):
@@ -533,7 +580,11 @@ def chart(x, series, xunit, yunit, line=None, log=False, height=190):
                 pen = "L"
             else:
                 pen = "M"
-        o.append(f'<path d="{"".join(d)}" fill="none" stroke="var(--{col})" stroke-width="{2 if len(x) < 400 else 1.5}" stroke-linejoin="round"/>')
+        return "".join(d)
+    if line:
+        o.append(f'<path d="{path(np.broadcast_to(line[0], x.shape))}" fill="none" stroke="var(--soft)" stroke-dasharray="5 4"/><text x="{W - R}" y="11" text-anchor="end">– – {line[1]}</text>')
+    for _, col, v in series:
+        o.append(f'<path d="{path(v)}" fill="none" stroke="var(--{col})" stroke-width="{2 if len(x) < 400 else 1.5}" stroke-linejoin="round"/>')
     data = dict(w=W, l=L, r=R, x0=float(x[0]) if log else x0, x1=float(x[-1]), log=log, x=[float(f"{v:.4g}") for v in x], xu=xunit, yu=yunit,
                 s=[dict(n=n, v=[fmt(q) if math.isfinite(q) else "no data" for q in v]) for n, _, v in series])
     key = '<div class="key">' + "".join(f'<span><i style="background:var(--{c})"></i>{html.escape(n)}</span>' for n, c, _ in series) + "</div>" if len(series) > 1 else ""
@@ -552,8 +603,11 @@ def pictures(c):
     t = c.grid * c.beat
     if c.has_place:
         x, v = thin(t, np.where(c.good, c.real, np.nan) * STEP_UM)
-        o.append("<h3>How far the sensor was from the centre</h3>" + chart(x, [("", "a", v)], "seconds", "µm", (c.limit * STEP_UM, f"travel limit {c.limit * STEP_UM:.0f} µm") if math.isfinite(c.limit) else None))
-    x, v = thin(t, np.hypot(*(c.gyro - c.rest).T))
+        y = thin(t, np.where(np.isfinite(c.lim), c.lim, np.nan) * STEP_UM)[1]
+        lo, hi = (np.nanmin(y), np.nanmax(y)) if np.isfinite(y).any() else (0, 0)
+        line = (y, f"travel limit {lo:.0f} µm" if hi - lo < 1 else f"travel limit {lo:.0f} to {hi:.0f} µm") if hi else None
+        o.append("<h3>How far the sensor was from the centre</h3>" + chart(x, [("", "a", v)], "seconds", "µm", line))
+    x, v = thin(t, np.hypot(*c.gyro.T))
     o.append("<h3>How fast the camera turned</h3>" + chart(x, [("", "a", v)], "seconds", "°/s"))
     if c.has_place:
         q = c.runs["1/8"]
@@ -581,18 +635,19 @@ def table(rows, head):
 
 
 NOTE = ("Measured: read straight from the file, or converted to other units. Calculated: worked out from it with a simple model; a guide, not a promise. "
-        "\"Picture runs\" is how far the picture slides on the sensor while a shutter of that length would be open, without movement that goes on for more than about 4 seconds; half of it is one stop. It comes from the video recording: photos use another path with another limit, so it does not tell how sharp a photo gets.")
+        "\"Picture runs\" is how far the picture slides on the sensor while a shutter of that length would be open, without movement that goes on for more than about 4 seconds; half of it is one stop. It is worked out for video and live view: photos have their own limit, so it does not tell how sharp a photo gets.")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*", type=pathlib.Path)
     p.add_argument("--compare", nargs=2, type=pathlib.Path)
+    p.add_argument("--split", nargs="+", type=pathlib.Path)
     p.add_argument("--names", nargs=2, default=None)
     p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("ibis_report_out"))
     a = p.parse_args()
-    if bool(a.files) == bool(a.compare):
-        p.error("give files, or --compare with two files or folders")
+    if sum(map(bool, (a.files, a.compare, a.split))) != 1:
+        p.error("give files, or --compare with two files or folders, or --split with one folder")
     bad = 0
 
     def load(paths):
@@ -607,13 +662,21 @@ def main():
         return out
     now = f"{datetime.datetime.now():%d %b %Y, %H:%M}"
     text, page = [], []
-    if a.compare:
-        names = a.names or [q.stem for q in a.compare]
-        if names[0] == names[1]:
-            names = [f"{names[0]} (first)", f"{names[1]} (second)"]
-        A, B = load([a.compare[0]]), load([a.compare[1]])
-        if not A or not B:
-            sys.exit("One of the two has no usable .MLG file.")
+    if a.compare or a.split:
+        if a.split:
+            names, every = a.names or ["Wider limit", "Sony's limit"], load(a.split)
+            A, B = ([c for c in every if c.times_sony and (c.times_sony > 1.06) == wide] for wide in (True, False))
+            for c in every:
+                print(f"{c.name}: limit {c.span()}, {c.whose() or 'not known (Test data was off), left out'}", file=sys.stderr)
+            if not A or not B:
+                sys.exit("All clips have the same kind of limit" + (": Sony's own. The mod for a wider limit was not at work in any of them." if B and not A else "."))
+        else:
+            names = a.names or [q.stem for q in a.compare]
+            if names[0] == names[1]:
+                names = [f"{names[0]} (first)", f"{names[1]} (second)"]
+            A, B = load([a.compare[0]]), load([a.compare[1]])
+            if not A or not B:
+                sys.exit("One of the two has no usable .MLG file.")
         rows, warn = compare(A, B, names)
         title = f"{names[0]} against {names[1]}"
         text += [title, now, ""] + [f"! {w}" for w in warn] + [""]

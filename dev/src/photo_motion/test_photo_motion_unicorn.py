@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Runs the finished PhotoMotion.mod (ARM code, as packed) with the real loader (CORE_BIN), against the bytes of the real 4.04 libraries and the
 made-up camera of t/photo_motion/sim.py. The camera core's pages are mapped READ-ONLY: a write by the mod would stop the test.
-  test_photo_motion_unicorn.py [group ...]     groups: basic refuse burst life card noise long both
+  test_photo_motion_unicorn.py [group ...]     groups: basic refuse burst life card noise long both wide
 FW_LIB, AVCAM, CORE_BIN: tools/kitenv.sh. Files the mod writes are kept in OUT (default: t/photo_motion/out)."""
 import ctypes, json, mmap, os, pathlib, struct, sys
 sys.dont_write_bytecode = True
@@ -20,14 +20,19 @@ LIBS = {k: next(p for d in os.environ["FW_LIB"].split(":") for p in (pathlib.Pat
 AV = pathlib.Path(os.environ["AVCAM"]).read_bytes()
 magic, ver, flags, name, CSZ, _, BSS, ON, OFF, NH = struct.unpack_from("<III32sIIIIII", RAW)
 assert magic == 0x444F4D53 and ver == 2 and flags & 4 and not flags & 32 and NH == 0 and name.split(b"\0")[0] == b"Photo Motion"
-CODE = bytearray(RAW[68:68 + CSZ]); pos = 68 + CSZ; _, nl, nr = struct.unpack_from("<IHH", RAW, pos); pos += 8; mv = []
-for _ in range(nl): mv.append(LIVE[RAW[pos + 8:pos + 32].split(b"\0")[0].decode()] - struct.unpack_from("<I", RAW, pos)[0]); pos += 32
-for _ in range(nr):
-    e, = struct.unpack_from("<I", RAW, pos); pos += 4; o = e & 0xFFFFFF; struct.pack_into("<I", CODE, o, (struct.unpack_from("<I", CODE, o)[0] + mv[e >> 24]) & 0xFFFFFFFF)
+def placed(raw, csz):
+    """The code of a .mod with its library addresses moved to where the libraries stand here, as the loader does it (RLC1)."""
+    code = bytearray(raw[68:68 + csz]); pos = 68 + csz; tag, nl, nr = struct.unpack_from("<IHH", raw, pos); pos += 8; mv = []
+    if tag != 0x31434C52: return code
+    for _ in range(nl): mv.append(LIVE[raw[pos + 8:pos + 32].split(b"\0")[0].decode()] - struct.unpack_from("<I", raw, pos)[0]); pos += 32
+    for _ in range(nr):
+        e, = struct.unpack_from("<I", raw, pos); pos += 4; o = e & 0xFFFFFF; struct.pack_into("<I", code, o, (struct.unpack_from("<I", code, o)[0] + mv[e >> 24]) & 0xFFFFFFFF)
+    return code
+CODE = placed(RAW, CSZ)
 FN = [next(r - REF[k] + LIVE[k] for k in ("libObj.so", "libInfraFsys.so") if r >= REF[k]) for r in (0x063C430C, 0x063C1D7C, 0x04C6BFE5, 0x04C68811, 0x04C683E9, 0x04C69ECD, 0x04C67DD1)]
 NAMES = dict(zip((f & ~1 for f in FN), ("thread", "detach", "open", "write", "close", "mkdir", "drives"))); FSYS = 0x04CF99B8 - REF["libInfraFsys.so"] + LIVE["libInfraFsys.so"]
-B, HEAP, UISP, WKSP, HALT, BIG = 0x50000000, 0x51000000, 0x52100000, 0x52200000, 0x5F000000, 0x60000000
-VIEWS = {0x0460E: 2, 0x040BD: 1, 0x04681: 1, 0x0432F: 1, 0x04685: 1, 0x04310: 1, 0x04339: 1, 0x04312: 1, 0x0467E: 3, 0x046FB: 1, 0x04613: 1, 0x04320: 1, 0x04617: 1, 0x04702: 1, 0x04614: 1, 0x03877: 1, 0x035C6: 1}
+B, HEAP, UISP, WKSP, HALT, BIG, MEM = 0x50000000, 0x51000000, 0x52100000, 0x52200000, 0x5F000000, 0x60000000, 0x250000
+VIEWS = {0x0460E: 2, 0x040BD: 1, 0x04681: 1, 0x0432F: 1, 0x04685: 1, 0x04310: 1, 0x04339: 1, 0x04312: 1, 0x0467E: 3, 0x046FB: 1, 0x04613: 1, 0x0431F: 2, 0x04617: 1, 0x04702: 1, 0x04614: 1, 0x03877: 1, 0x035C6: 1}
 AT = {p: 0x70000000 + 0x10000 * i for i, p in enumerate(VIEWS)}
 REGS = [globals()[f"UC_ARM_REG_R{i}"] for i in range(13)] + [UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_CPSR]
 R = REGS[:13]
@@ -50,7 +55,7 @@ class Cam:
     def __init__(s, ses=None, start=1_000_000, no_thread=False, no_mem=False, no_view=None, bad=None, cards=("mmca1",), full=False, late=0.0, slow=3000, wlimit=None):
         u = s.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB); s.ses = ses or Session(); s.us0 = start; s.us = start
         s.opt = dict(no_thread=no_thread, no_mem=no_mem, no_view=no_view, full=full, late=late, slow=slow); s.cards = list(cards)
-        for b, n in ((B, 0x20000), (HEAP, 0x100000), (UISP - 0x100000, 0x100000), (WKSP - 0x100000, 0x100000), (HALT, 0x1000), (BIG, 0x240000)): u.mem_map(b, n)
+        for b, n in ((B, 0x20000), (HEAP, 0x100000), (UISP - 0x100000, 0x100000), (WKSP - 0x100000, 0x100000), (HALT, 0x1000), (BIG, MEM)): u.mem_map(b, n)
         for k, b in LIBS.items():
             u.mem_map(LIVE[k], (len(b) + 0x400000) & ~0xFFFFF); u.mem_write(LIVE[k], b)
             u.hook_add(UC_HOOK_CODE, s.sony, begin=LIVE[k], end=LIVE[k] + 0x3FFFFF); u.hook_add(UC_HOOK_MEM_WRITE, s.bad_write, begin=LIVE[k], end=LIVE[k] + 0x3FFFFF)
@@ -70,15 +75,16 @@ class Cam:
         u.mem_write(B, bytes(CODE)); u.hook_add(UC_HOOK_INTR, s.svc); u.hook_add(UC_HOOK_MEM_INVALID, s.oops)
         s.core = Core(u, HALT, UISP - 0x100, "Photo Motion", B, CSZ, BSS, ON, OFF, flags); s.core.cam = s
         s.ses.go(0, s.poke)
-    def poke(s, pa, b):
-        p = pa >> 12; q = next(x for x in (p, p - 1, p - 2) if x in AT and p - x < VIEWS[x]); s.u.mem_write(AT[q] + pa - (q << 12), bytes(b))
+    def at(s, pa): p = pa >> 12; q = next(x for x in (p, p - 1, p - 2) if x in AT and p - x < VIEWS[x]); return AT[q] + pa - (q << 12)
+    def poke(s, pa, b): s.u.mem_write(s.at(pa), bytes(b))
     def oops(s, u, acc, a, n, v, _): raise AssertionError(f"{s.who}: access type {acc} at {a:#x} from {u.reg_read(UC_ARM_REG_PC) - B:#x}")
     def bad_write(s, u, acc, a, n, v, _): raise AssertionError(f"write to a Sony library {a:#x}")
     def cstr(s, a): return bytes(s.u.mem_read(a, 60)).split(b"\0")[0].decode()
     def sony(s, u, pc, n, _):
         f = NAMES.get(pc); assert f, hex(pc); a = [u.reg_read(R[i]) for i in range(4)]; r = 0
         if f == "thread":
-            if s.opt["no_thread"]: r = 11
+            if s.other and s.other.owns(u.reg_read(UC_ARM_REG_LR)): s.other.thread = dict(fn=a[2], wake=s.us, regs=None, done=False, who="other", sp=WKSP - 0x40000)
+            elif s.opt["no_thread"]: r = 11
             else: s.thread = dict(fn=a[2], wake=s.us, regs=None, done=False)
         elif f == "drives": r = (1 << (3 + len(s.cards))) - 4
         elif f == "mkdir": s.dirs.add(s.cstr(a[0]))
@@ -105,7 +111,7 @@ class Cam:
         elif n == 192:
             if a[4] == 9:
                 assert a[2] == 1 and a[1] == 0x1000 * VIEWS[a[5]], "the camera core's memory is only read"; r = AT[a[5]] if a[5] != s.opt["no_view"] else -12
-            else: assert a[3] == 0x4022 and a[1] <= 0x240000; r = -12 if s.opt["no_mem"] else BIG
+            else: assert a[3] == 0x4022 and a[1] <= MEM; r = -12 if s.opt["no_mem"] else BIG
             if r > 0: s.maps[r] = a[1]
         elif n == 91: assert s.maps.pop(a[0]) == a[1]
         elif n == 263:
@@ -114,18 +120,21 @@ class Cam:
         elif n == 144: r = 0 if s.core.mapped(a[0], a[1]) else -12
         else: raise AssertionError(f"system call {n}")
         u.reg_write(R[0], r & 0xFFFFFFFF)
-    def worker(s):
-        t, u = s.thread, s.u; s.ses.go(s.us - s.us0, s.poke); s.who, s.slept = "worker", None
+    def worker(s, t):
+        u = s.u; s.ses.go(s.us - s.us0, s.poke); s.who, s.slept = t.get("who", "worker"), None
         if t["regs"]:
             for r, v in t["regs"].items(): u.reg_write(r, v)
             pc = t["regs"][UC_ARM_REG_PC] | 1
-        else: u.reg_write(UC_ARM_REG_SP, WKSP - 0x100); u.reg_write(UC_ARM_REG_LR, HALT | 1); u.reg_write(UC_ARM_REG_CPSR, u.reg_read(UC_ARM_REG_CPSR) & ~0x0600FC00); pc = t["fn"] | 1
+        else: u.reg_write(UC_ARM_REG_SP, t.get("sp", WKSP - 0x100)); u.reg_write(UC_ARM_REG_LR, HALT | 1); u.reg_write(UC_ARM_REG_CPSR, u.reg_read(UC_ARM_REG_CPSR) & ~0x0600FC00); pc = t["fn"] | 1
         u.emu_start(pc, HALT)
         if s.slept is None: t["done"] = True; return
         late = s.ses.rnd.choice((10, 20)) * 1000 if s.ses.rnd.random() < s.opt["late"] else 0
         t["regs"] = {r: u.reg_read(r) for r in REGS}; t["wake"] = (s.us + s.slept) // 10000 * 10000 + 10013 + late      # HZ = 100
     def until(s, us):
-        while s.thread and not s.thread["done"] and s.thread["wake"] <= us: s.us = max(s.us, s.thread["wake"]); s.worker()
+        while True:
+            q = [t for t in (s.thread, s.other and s.other.thread) if t and not t["done"] and t["wake"] <= us]
+            if not q: break
+            t = min(q, key=lambda t: t["wake"]); s.us = max(s.us, t["wake"]); s.worker(t)
         s.us = max(s.us, us)
     def to(s, sec): s.until(s.us0 + round(sec * 1e6)); return s
     def press(s): return s.core.press()
@@ -160,7 +169,7 @@ def basic():
         ok("   the settings alone are saved once, 3 s after ON", len(s) == 1 and not f.slots and all(bytes(c.pages[k]) == v[2] and v[0] == v[1] for k, v in f.pages.items()) and len(f.pages) == 12 and c.dirs == {"D:/MOTION"}, list(c.files))
         n = len(c.writes); c.to(8.3 + sec); ok("   not saved within 3 s of the photo", len(c.writes) == n); c.to(11 + sec); q = c.shots(); ok("   one file", len(q) == 1 and len(c.files) == 2, list(c.files))
         f = truth(c, next(iter(q.values())), "   the photo"); out = pathlib.Path(os.environ.get("OUT", LAB / "t/photo_motion/out")); out.mkdir(exist_ok=True); (out / f"{kind}_{round(1 / sec)}.PHM").write_bytes(next(iter(q.values())))
-        w = [p for p in f.slots if p.exposing and not p.prepared]; ok("   the words of the photo", len(w) and w[0].seq == 70 and w[0].expo == sim.code(sec) and w[-1].silent == (kind in ("silent", "trap")) and w[0].kind == c.ses.photos[0].how and w[0].kind_sent == {1: 1, 2: 0, 3: 3}[how] and w[0].path == 2 and (w[0].um_live, w[0].um_expo, w[0].um_table, w[0].focal, w[0].um_lens1, w[0].um_lens2, w[0].lens) == (172, 350, 350, 528, 210, 220, 3) and (w[0].k, w[0].table) == (1340, sim.TABLE) and f.photos == 1, f.photos)
+        w = [p for p in f.slots if p.exposing and not p.prepared]; ok("   the words of the photo", len(w) and w[0].seq == 70 and w[0].expo == sim.code(sec) and w[-1].silent == (kind in ("silent", "trap")) and w[0].kind == c.ses.photos[0].how and w[0].kind_sent == {1: 1, 2: 0, 3: 3}[how] and w[0].path == 2 and (w[0].um_live, w[0].um_expo, w[0].um_table, w[0].focal, w[0].um_lens1, w[0].um_lens2, w[0].lens) == (172, 350, 350, 528, 210, 220, 4) and (w[0].told, w[0].kind_press, w[0].kind_setup, w[0].kind_usual) == ({"mech": 0x10, "efcs": 0x50}.get(kind, 0x52), 2 if kind == "trap" else how, 3 if kind == "trap" else 255, 2) and rd.photos(f)[0].shutter == {"mech": "mechanical", "efcs": "electronic first curtain"}.get(kind, "silent") and (w[0].k, w[0].table) == (1340, sim.TABLE) and f.photos == 1, f.photos)
         ok("   half-written packets were looked at", c.ses.ntorn > 3); c.press(); rest(c, "   OFF")
 
 def refuse():
@@ -205,10 +214,10 @@ class Other:
     B2, VIEW2 = 0x53000000, 0x54000000
     def __init__(s, c, path, pages):
         raw = pathlib.Path(path).read_bytes(); _, ver, flags, name, csz, _, bss, on_, off, hooks = struct.unpack_from("<III32sIIIIII", raw); assert ver == 2 and hooks == 0; u = s.u = c.u; s.c = c
-        s.name = name.split(b"\0")[0].decode(); s.sym = json.loads((pathlib.Path(path).parent / "symbols.json").read_text())["symbols"]; u.mem_map(s.B2, 0x20000); u.mem_write(s.B2, raw[68:68 + csz]); s.at, s.maps, s.keep = {}, 0, []
+        s.name = name.split(b"\0")[0].decode(); s.sym = json.loads((pathlib.Path(path).parent / "symbols.json").read_text())["symbols"]; u.mem_map(s.B2, 0x20000); u.mem_write(s.B2, bytes(placed(raw, csz))); s.at, s.maps, s.keep, s.thread, s.log = {}, 0, [], None, []
         for i, p in enumerate(pages):                      # the same memory twice: read-only for Photo Motion, writable for this one
-            m = mmap.mmap(-1, 0x4000); b = (ctypes.c_char * 0x4000).from_buffer(m); s.keep.append((m, b)); was = bytes(u.mem_read(AT[p], 0x1000)); u.mem_unmap(AT[p], 0x1000)
-            u.mem_map_ptr(AT[p], 0x1000, UC_PROT_READ, ctypes.addressof(b)); s.at[p] = s.VIEW2 + 0x10000 * i; u.mem_map_ptr(s.at[p], 0x1000, UC_PROT_READ | UC_PROT_WRITE, ctypes.addressof(b)); u.mem_write(AT[p], was)
+            m = mmap.mmap(-1, 0x4000); b = (ctypes.c_char * 0x4000).from_buffer(m); s.keep.append((m, b)); here = c.at(p << 12); was = bytes(u.mem_read(here, 0x1000)); u.mem_unmap(here, 0x1000)
+            u.mem_map_ptr(here, 0x1000, UC_PROT_READ, ctypes.addressof(b)); s.at[p] = s.VIEW2 + 0x10000 * i; u.mem_map_ptr(s.at[p], 0x1000, UC_PROT_READ | UC_PROT_WRITE, ctypes.addressof(b)); u.mem_write(here, was)
         k = c.core; rec = bytearray(core_sim.REC_SIZE); rec[0:len(s.name)] = s.name.encode(); rec[0x8C], rec[0x8F], rec[0x91] = 2, flags & 0xFF, 1
         struct.pack_into("<3I", rec, 0x94, csz, bss, s.B2); struct.pack_into("<2I", rec, 0xA8, on_, off); s.rec = k.REC + core_sim.REC_SIZE; u.mem_write(s.rec, bytes(rec)); u.mem_write(k.block + 8, struct.pack("<I", 2)); c.other = s
     def owns(s, pc): return s.B2 <= pc < s.B2 + 0x20000
@@ -217,7 +226,8 @@ class Other:
         if n == 5: r = 9 if s.c.cstr(a[0]) == "/dev/mem" else 7
         elif n == 192: r = s.at[a[5]]; s.maps += 1
         elif n == 91: s.maps -= 1
-        elif n == 4: r = a[2]
+        elif n == 4: r = a[2]; s.log.append(bytes(u.mem_read(a[1], a[2])).decode())
+        elif n == 162: q, ns = struct.unpack("<2i", u.mem_read(a[0], 8)); s.c.slept = q * 1000000 + ns // 1000; u.reg_write(R[0], 0); u.emu_stop(); return
         elif n == 144: r = 0 if s.c.core.mapped(a[0], a[1]) else 0xFFFFFFF4
         elif n != 6: raise AssertionError(f"the other mod: system call {n}")
         u.reg_write(R[0], r)
@@ -225,7 +235,7 @@ class Other:
         k = s.c.core; mine, k.REC = k.REC, s.rec
         try: return k.press()
         finally: k.REC = mine
-    def option(s, v): s.u.mem_write(s.B2 + (s.sym["__smod_bss"] & ~1), bytes([v]))
+    def option(s, *v): s.u.mem_write(s.B2 + (s.sym["__smod_bss"] & ~1), bytes(v))
 
 
 def both():
@@ -239,11 +249,28 @@ def both():
         c.to(6); ok("   Steady Range goes OFF: Sony's K is back", o.press() != "ERR" and peek(c)[1] == 1340 and o.maps == 0)
         c.to(8); c.poke(0x04702EE4, wide); c.to(18); q = list(c.shots().values()); ok("   one file", len(q) == 1, list(c.files)); f = truth(c, q[0], "   four photos"); P = rd.photos(f)
         ok("   K and the limits of each photo", [(r.um.k, r.um.um_live, r.um.um_expo) for r in P] == [(2680 if first else 1340, 345 if first else 172, 350), (2680, 345, 350), (1340, 172, 350), (1340, 172, 530)], [(r.um.k, r.um.um_live, r.um.um_expo) for r in P])
-        t = ["\n".join(rd.in_force(r.um)) for r in P]; ok("   the reader says so", "CHANGED K 2680" in t[1] and "CHANGED" not in t[2] and "Sony's own K 1340" in t[2] and "the change IS in force" in t[3] and wide.hex(" ") in t[3], t)
+        t = ["\n".join(rd.in_force(r.um, r.xs, r.cap)) for r in P]; ok("   the reader says so", "CHANGED K 2680" in t[1] and "CHANGED" not in t[2] and "Sony's own K 1340" in t[2] and "the change IS in force" in t[3] and " ".join(map(str, wide)) in t[3], t)
         ok("   the settings block has the table and K as they stand", f.pages[0x102, 0][2][:9] == wide and f.pages[0x103, 0][2][0x1C:0x1E] == b"\x3c\x05")
         o.press(); c.press(); rest(c, "   Photo Motion OFF"); ok("   and Steady Range is still ON, its K still stands", peek(c)[1] == 2680); o.press(); ok("   Steady Range OFF: Sony's K", peek(c)[1] == 1340)
 
 
+def wide():
+    """Together with the finished SteadyWide.mod (changes the lens table, its focal lengths, K and the cap, and has a thread of its own) in the same list."""
+    def peek(c): t = bytes(c.u.mem_read(c.at(0x04702EE4), 48)); return (t[:9], *struct.unpack("<H", c.u.mem_read(c.at(0x04614ABA), 2)), struct.unpack_from("<9I", t, 12), *struct.unpack("<H", c.u.mem_read(c.at(0x04614AB8), 2)))
+    sony, xs, table = (sim.TABLE, 1340, sim.XS, 500), (16, 128, 560, 896, 1904, 2558, 3200, 4805, 6748), bytes((75, 75, 75, 75, 75, 90, 108, 98, 75)); most = (table, 8041, xs, 750)
+    for first in (0, 1):
+        ph = [Photo(3, .125, "efcs", how=2), Photo(5, .125, "efcs", how=2), Photo(16, .125, "efcs", how=2)]; c = Cam(Session(ph, seed=3, focal=70)); o = Other(c, HERE.parent / "steady_wide/build/SteadyWide.mod", (0x04614, 0x04702, 0x0431F, 0x04613, 0x04320, 0x035C6)); c.ses.memory = lambda: peek(c); o.option(3, 3); c.to(.2)
+        ok("the camera has Sony's numbers", peek(c) == sony, peek(c))
+        if first: ok("Steady Wide is ON (Max, Max) first", o.press() != "ERR" and peek(c) == most and not o.thread["done"], (peek(c), o.log)); c.to(.8)
+        c.t_on = c.now(); ok("Photo Motion goes ON beside it", c.press() != "ERR")
+        if not first: c.to(4); ok("Steady Wide goes ON (Max, Max) while Photo Motion runs", o.press() != "ERR" and peek(c) == most, (peek(c), o.log))
+        c.to(13); q = list(c.shots().values()); ok("   one file so far", len(q) == 1, list(c.files)); f = truth(c, q[0], "   two photos"); P = rd.photos(f); t = [" / ".join(rd.in_force(r.um, r.xs, r.cap)) for r in P]
+        ok("   limits of both photos", [(r.um.um_live, r.um.um_expo) for r in P] == [(750, 750) if first else (366, 560), (750, 750)], [(r.um.um_live, r.um.um_expo) for r in P])
+        ok("   the reader names Sony's numbers and Steady Wide's, with its focal lengths", ("Sony's own lens table" in t[0]) == (not first) and "at 1 8 35 56 119 159.875 200 300.312 421.75 mm" in t[1] and "it gives 750 um at 70 mm, Sony's 560 um; the camera worked with 750 um: the change IS in force" in t[1] and "CHANGED K 8041" in t[1] and "NOT" not in "".join(t), t)
+        s = o.press(); ok("   Steady Wide goes OFF: Sony's numbers are back, its thread is gone", s != "ERR" and peek(c) == sony and o.maps == 0 and o.thread["done"], (s, peek(c), o.maps, o.log)); c.to(22); q = list(c.shots().values()); ok("   a second file", len(q) == 2, list(c.files))
+        f = truth(c, q[1], "   the photo after it"); a = " / ".join(rd.in_force(rd.photos(f)[0].um, *(lambda r: (r.xs, r.cap))(rd.photos(f)[0]))); ok("   Sony's numbers again", "CHANGED" not in a and "it gives 560 um at 70 mm; the camera worked with 560 um" in a, a); c.press(); rest(c, "   Photo Motion OFF")
+
+
 if __name__ == "__main__":
-    for g in sys.argv[1:] or ["basic", "refuse", "burst", "life", "card", "noise", "long", "both"]: globals()[g]()
+    for g in sys.argv[1:] or ["basic", "refuse", "burst", "life", "card", "noise", "long", "both", "wide"]: globals()[g]()
     print("ALL GOOD" if not BAD else f"{BAD} FAILED"); sys.exit(bool(BAD))

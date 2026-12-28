@@ -35,18 +35,18 @@ static const uint32_t STOCK[A_CODE] = {    /* FNV-1a of the first 12 bytes of ea
 /* ---------------- the camera core's memory: views, all read-only ---------------- */
 enum { V_RING, V_PACKET, V_FLAG, V_SEQ, V_CAP, V_EXPO, V_PATH, V_REC, V_SET, V_TAB, V_LIMIT, V_LENS, V_MODES, V_TABLE, V_K, V_N };
 static const struct { uint32_t pa, bytes; } VIEW[V_N] = {
-    { 0x0460e000u, 0x2000u },   /* +0xfaa number of the newest picture; +0x115e real places read during this exposure */
+    { 0x0460e000u, 0x2000u },   /* +0xb80 the usual kind; +0xfaa number of the newest picture; +0x115e real places read during this exposure */
     { 0x040bd000u, 0x1000u },   /* +0x9b0 the four packets */
-    { 0x04681000u, 0x1000u },   /* +0xc8 kind sent to the chip, +0xe5 this photo is silent, +0xe6 and +0xe9: 1 1 = prepared, 0 1 = exposing, 0 0 = none */
+    { 0x04681000u, 0x1000u },   /* +0x66 flags sent to the chip: 0x10 mechanical, 0x50 first curtain, 0x52 silent; +0xc8 kind sent, +0xe5 this photo is silent, +0xe6 and +0xe9: 1 1 = prepared, 0 1 = exposing, 0 0 = none */
     { 0x0432f000u, 0x1000u },   /* +0x384 number of the release, +0x3a8 number of the photo in it */
     { 0x04685000u, 0x1000u },   /* +0xbba release running, 1 over a whole burst */
-    { 0x04310000u, 0x1000u },   /* +0x2d8 exposure time: 0x1000 = 1 s, 0x100 more for each stop shorter; +0x30c kind before the exposure: 1 centres, 2 holds, 3 goes on (notes/recentre.md) */
+    { 0x04310000u, 0x1000u },   /* +0x2d8 exposure time: 0x1000 = 1 s, 0x100 more for each stop shorter; +0x30c kind before the exposure: 1 centres, 2 holds, 3 goes on; +0x227 the kind at the press, +0x228 after the set-up (notes/silent.md) */
     { 0x04339000u, 0x1000u },   /* +0xe28 camera path: 2 photo live view, 8 movie standby, 9 recording */
     { 0x04312000u, 0x1000u },   /* +0x2ad Sony's b1_Movie_Rec */
     { 0x0467e000u, 0x3000u },   /* the camera's copies of the chip's settings, and of what it sent last */
     { 0x046fb000u, 0x1000u },   /* +0x9f4 where the copies are, +0xa50 where the sent ones are, one word per page */
     { 0x04613000u, 0x1000u },   /* how far the sensor may go, um: +0xfae live view and video, +0xfb8 Sony's lens table, +0xfba exposure; +0xfbe focal length x 16 */
-    { 0x04320000u, 0x1000u },   /* +0x136, +0x138 the lens's own limits, +0x150 kind of lens (32 bits) */
+    { 0x0431f000u, 0x2000u },   /* +0xb50 type of lens (32 bits): 4 usual, 5 adapted, 3 no limits worked out (notes/steady_wide.md); +0x1136, +0x1138 the lens's own limits */
     { 0x04617000u, 0x1000u },   /* +0x126 settings item 0x030099: +0xc0 readout modes, +0xd0 is the sensor centred in them */
     { 0x04702000u, 0x1000u },   /* +0xee4 Sony's lens table, 9 bytes x 10 um: the limit in the exposure. Another mod may change it (notes/travel.md) */
     { 0x04614000u, 0x1000u },   /* +0xa9e settings item 0xf0024; +0xaba K, 1340 = 0.30 degrees: the limit in live view and video. Steady Range changes it */
@@ -62,7 +62,7 @@ static const struct { uint16_t page; uint8_t sent, view; uint32_t at; } SETTING[
 static const uint8_t WRITER[16] = { 0x25, 0x4b, 0x00, 0x22, 0xf0, 0xb5, 0x7b, 0x44, 0x85, 0xb0, 0x24, 0x4d, 0x19, 0x88, 0x01, 0xa8 };
 
 /* ---------------- the file: struct head, N_SET x (struct page, 256 bytes), then the slots ---------------- */
-struct slot {                              /* 188 bytes: a packet and what the camera said at that look */
+struct slot {                              /* 192 bytes: a packet and what the camera said at that look */
     uint32_t t;                            /* microseconds */
     uint8_t which, ring;                   /* packet 0..3 (id 5..8), 4 = no packet, only the words changed */
     uint8_t prepared, exposing, silent, capturing, rec, looked_late;
@@ -73,10 +73,11 @@ struct slot {                              /* 188 bytes: a packet and what the c
     uint16_t um_live, um_table, um_expo, focal, um_lens[2];
     uint32_t lens;
     uint16_t k;                            /* the two numbers behind the limits, as they stood at this look */
-    uint8_t table[9], zero;
+    uint8_t table[9];
+    uint8_t kind_press, kind_setup, kind_usual, told, zero;       /* kind_setup 0xff = not changed; told = the flags sent to the chip */
     uint32_t w[32];
 };
-_Static_assert(sizeof(struct slot) == 188, "file layout");
+_Static_assert(sizeof(struct slot) == 192, "file layout");
 struct head {                              /* 64 bytes */
     uint32_t magic, bytes, version, n_set, n_slot, slot_bytes, clock, t_saved, photos, torn, full, looks, gap, t_begin, t_over, file;
 };
@@ -187,11 +188,15 @@ static struct slot *add(uint32_t t, uint32_t which, const struct words *q)
     p->um_table = (uint16_t)rd16(s->view[V_LIMIT] + 0xfb8u);
     p->um_expo = (uint16_t)rd16(s->view[V_LIMIT] + 0xfbau);
     p->focal = (uint16_t)rd16(s->view[V_LIMIT] + 0xfbeu);
-    p->um_lens[0] = (uint16_t)rd16(s->view[V_LENS] + 0x136u);
-    p->um_lens[1] = (uint16_t)rd16(s->view[V_LENS] + 0x138u);
-    p->lens = rd32(s->view[V_LENS] + 0x150u);
+    p->um_lens[0] = (uint16_t)rd16(s->view[V_LENS] + 0x1136u);
+    p->um_lens[1] = (uint16_t)rd16(s->view[V_LENS] + 0x1138u);
+    p->lens = rd32(s->view[V_LENS] + 0xb50u);
     p->path = q->path;
     p->k = q->k;
+    p->kind_press = rd8(s->view[V_EXPO] + 0x227u);
+    p->kind_setup = rd8(s->view[V_EXPO] + 0x228u);
+    p->kind_usual = rd8(s->view[V_RING] + 0xb80u);
+    p->told = rd8(s->view[V_FLAG] + 0x66u);
     p->zero = 0u;
     for (int i = 0; i < 9; i++) p->table[i] = q->table[i];
     s->n++;

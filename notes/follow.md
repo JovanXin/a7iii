@@ -85,3 +85,5 @@ Calculated for photos, +5 % (0x7a -> 0x80), C0020 and C0001, shake under 6 deg/s
 
 ## Files (t/follow/)
 data.py (common clock), ode.py, pan.py, hp.py, shift.py, shift2.py (first fits), fair.py (same gyro for all), perfect.py (the strict test), judge.py + pic.py (picture), freq.py, amp.py, vib.py, vib2.py, vib3.py (vibration), stops.py (video), photo.py, photo2.py (photos).
+
+**Correction (27 Dec, second job):** page 4 +0xee is not the pan switch-off threshold, and the switch-off shares in section 5 are too low. The rule is 1.12 degrees turned one way at any speed; see notes/pan.md.
