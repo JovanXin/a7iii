@@ -8,7 +8,7 @@
  *
  * WHERE THE NUMBERS STAND. The stabiliser chip has four sets of motor numbers in its settings page 19: strength, integral, forward
  * term and damping, three bytes each (up/down 1, up/down 2, left/right). It takes set 0 for long lenses, set 1 for the jump to the
- * centre and set 2 for everything else up to 80 mm. Only set 2 is changed, and only the integral (20 22 15 -> 6 6 4, what
+ * centre and set 2 for everything else up to 450 mm. Only set 2 is changed, and only the integral (20 22 15 -> 6 6 4, what
  * Sony's set 1 has) and the forward term (10 8 6 -> 14 14 10). Strength and damping stay Sony's.
  *
  * HOW THEY GET THERE. Sony's program keeps a copy of every page and sends what differs from what it sent last, four bytes per
@@ -38,15 +38,17 @@ enum { REST, FORCE, NUMBERS, FREE, PARK };         /* the way from one set of nu
 
 struct my {
     unsigned packets, set, place, list;            /* views of the camera core's memory; the last three are written */
-    unsigned stage, to, told, came, begun;
+    unsigned stage, told, came, begun;
+    unsigned pics;                                 /* pictures whose first packet has come: camera and chip have talked */
     int      in;                                   /* what the chip has: 0 Sony's numbers, 1 the calm ones, 2 some of each, -1 not known */
     unsigned leave, refused, tripped, cfg, waits, runs, guest;
     unsigned sum[4], tail[4], maybe[4];
     int      at[4][2];                             /* the sensor's place in each packet: up/down, left/right */
-    int      x[4];                                 /* the last four turns of the sensor, real minus wanted */
+    int      x[6];                                 /* the last six turns of the sensor, real minus wanted */
     unsigned n, seen, all, sq[WIN];                /* swing: squares of the last 64 pictures */
     unsigned px, most, valid;                      /* 1/100 pixel */
     unsigned bn, bs[2], bad, buzz;                 /* buzz, 1/10 um */
+    unsigned last, chain;                          /* the newest packet, and how many came before it without a gap */
     unsigned code, shown_ms, lines;
     unsigned l_n, l_sum, l_most, l_buzz, l_k;      /* for a line of the log every ten seconds */
     int      l_at[2];
@@ -90,7 +92,17 @@ static void sender_at(uint32_t page)
     *(volatile uint16_t *)(uintptr_t)(M->place + 0x290u) = (uint16_t)page;
     __sync_synchronize();
 }
-static void tell(uint32_t page, uint32_t now) { M->told = now; M->came = 0u; sender_at(page); }
+/* As Sony's program leaves its place when everything has gone out: page 22, offset 0xffff. */
+static int parked(void) { return sender() == PARKED && rd16(M->place + 0x28eu) == 0xffffu; }
+static void park(uint32_t now)
+{
+    *(volatile uint16_t *)(uintptr_t)(M->place + 0x290u) = (uint16_t)PARKED;
+    __sync_synchronize();
+    *(volatile uint16_t *)(uintptr_t)(M->place + 0x28eu) = 0xffffu;
+    __sync_synchronize();
+    M->told = now;
+}
+static void tell(uint32_t page, uint32_t now) { M->told = now; M->came = 0u; sender_at(page); }          /* came: 0 = not yet, else M->pics + 1 then */
 
 static uint32_t view_rw(uint32_t pa, uint32_t bytes)                   /* cached, like the core's own */
 {
@@ -141,20 +153,21 @@ static uint32_t not_ready(uint32_t want)
     return all_are(COPY5 + CHOICE, NONE_OF, 4u) && all_are(SENT5 + CHOICE, NONE_OF, 4u) ? 0u : 5u;
 }
 
-/* The page has gone to the chip, and three pictures have passed since. If Sony's program wrote its place over ours in the same moment, once more. */
+/* The page has been handed out, and camera and chip have talked three times since. The sender then stands behind it, further behind when
+ * Motion Log has just given its list back. If Sony's program wrote its old place over ours in the same moment, once more. */
 static int arrived(uint32_t page, uint32_t now)
 {
     volatile struct my *m = M;
     uint32_t c = page == 5u ? COPY5 + CHOICE : COPY19 + SECOND, s = page == 5u ? SENT5 + CHOICE : SENT19 + SECOND, at = sender();
-    int same = at == page + 1u;
+    int same = at > page;
     for (uint32_t i = 0u; same && i < (page == 5u ? 4u : 12u); i++) same = byte(c + i) == byte(s + i);
     if (!same) {
         m->came = 0u;
         if (at != page && now - m->told > 50u) tell(page, now);
         return 0;
     }
-    if (!m->came) m->came = now | 1u;
-    return (int32_t)(now - m->came) >= 50;
+    if (!m->came) m->came = m->pics + 1u;
+    return m->pics + 1u - m->came >= 3u;
 }
 
 static void refuse(uint32_t why)
@@ -190,7 +203,6 @@ static void change(uint32_t now)
         if (!why && want && m->runs++ >= 20u) why = 7u;                /* somebody puts Sony's numbers back again and again */
         if (why) { refuse(why); return; }
         m->waits = 0u;
-        m->to = want;
         m->begun = now;
         entry_put(LIST_6, 0u);
         entry_put(LIST_20, 0u);
@@ -221,13 +233,13 @@ static void change(uint32_t now)
     case FREE:
         if (!arrived(5u, now)) return;
         if (m->guest && entry(LIST_6)) m->guest = 0u;                  /* Motion Log's recording has ended meanwhile */
-        if (!m->guest) sender_at(PARKED);                              /* else it stands at 6 again, where Motion Log left it */
-        m->came = now;
+        m->told = now;
+        if (!m->guest) park(now);                                      /* else it stands at 6 again, where Motion Log left it */
         m->stage = PARK;
         return;
     default:                                                           /* parked for five pictures: Sony's program has seen it */
-        if (!m->guest && sender() != PARKED) { sender_at(PARKED); m->came = now; return; }
-        if (now - m->came < 80u) return;
+        if (!m->guest && !parked()) { park(now); return; }
+        if (now - m->told < 80u) return;
         lists_back();
         m->stage = REST;
         m->in = numbers();
@@ -271,16 +283,18 @@ static uint32_t fetch(uint32_t w[4][32])
 }
 static int half(const uint32_t *w, uint32_t at) { const uint8_t *q = (const uint8_t *)w; return (int16_t)(q[at] << 8 | q[at + 1u]); }
 
-/* The swing: turn of the sensor, real minus wanted, once per picture. The fourth difference leaves nothing of slow movement and
- * makes 11 of what swings 22 times a second. A corner of the picture (21.6 mm) then swings root(sum / 32) / 100 pixels to and fro:
- * a step is 0.1831 um at 47.35 mm, a pixel 5.9 um. In six real clips: 0.2 to 1.0 without the wobble, 2.9 to 7.9 with it. */
+/* The swing: turn of the sensor, real minus wanted, once per picture. These six terms leave nothing of slow movement, half of 15 and
+ * of 27 swings a second, and make 16.6 of what swings 22 times. The corner of a photo (21.6 mm from the middle) then goes
+ * root(sum / 32) / 100 pixels to and fro: a step is 0.1831 um at 47.35 mm, a pixel 5.9 um. In six clips of the real camera
+ * (t/wobfix/meter4.py): 0.3 to 2.8 without the wobble; with it 8 and 10 in the middle, up to 20. */
 static void swing(int e, uint32_t now)
 {
     volatile struct my *m = M;
-    int y = within((e - 4 * m->x[0] + 6 * m->x[1] - 4 * m->x[2] + m->x[3]) / 4, 5000);
+    int y = within((e - m->x[5] - 4 * (m->x[0] - m->x[4]) + 5 * (m->x[1] - m->x[3])) / 6, 5000);
     if (now - m->seen > 200u) m->n = 0u;
     m->seen = now;
-    m->x[3] = m->x[2]; m->x[2] = m->x[1]; m->x[1] = m->x[0]; m->x[0] = e;
+    for (uint32_t i = 5u; i; i--) m->x[i] = m->x[i - 1u];
+    m->x[0] = e;
     if (!m->n) { for (uint32_t i = 0u; i < WIN; i++) m->sq[i] = 0u; m->all = 0u; m->valid = 0u; }
     uint32_t i = m->n++ & (WIN - 1u), q = m->n > 34u ? (uint32_t)(y * y) : 0u;        /* half a second of rest after every interruption */
     m->all += q - m->sq[i];
@@ -294,13 +308,21 @@ static void swing(int e, uint32_t now)
     m->l_n++;
 }
 
-/* A buzz: of the last four places, 240 a second, a - 3b + 3c - d. That is 8 times the size of anything that changes sides from one to the next. */
+/* A buzz: of the last four places, 240 a second, a - 3b + 3c - d. That is 8 times the size of anything that changes sides from one to
+ * the next. Only when none of the four is missing: about one packet in fifty is, and then the wobble itself would look like a buzz. */
 static void buzzing(uint32_t what)
 {
     volatile struct my *m = M;
-    uint32_t last = 0u, runs = 0u;
-    for (uint32_t k = 0u; k < 4u; k++) if (what >> k & 1u && !(what >> ((k + 1u) & 3u) & 1u)) { last = k; runs++; }
-    if (runs != 1u) return;                                            /* which one is the newest cannot be told */
+    uint32_t last = 0u, first = 0u, runs = 0u, n = 0u;
+    for (uint32_t k = 0u; k < 4u; k++) {
+        if (!(what >> k & 1u)) continue;
+        n++;
+        if (!(what >> ((k + 1u) & 3u) & 1u)) { last = k; runs++; }
+        if (!(what >> ((k + 3u) & 3u) & 1u)) first = k;
+    }
+    m->chain = runs != 1u ? 0u : m->chain && first == ((m->last + 1u) & 3u) ? m->chain + n : n;
+    m->last = last;
+    if (m->chain < 4u) return;
     for (uint32_t a = 0u; a < 2u; a++) {
         int y = within(m->at[(last + 1u) & 3u][a] - 3 * m->at[(last + 2u) & 3u][a] + 3 * m->at[(last + 3u) & 3u][a] - m->at[last][a], 8000);
         m->bs[a] += (uint32_t)(y * y);
@@ -339,13 +361,13 @@ static void ten_seconds(void)
     m->l_at[0] = m->l_at[1] = 0;
 }
 
-static void measure(uint32_t now)
+static void measure(uint32_t now, uint32_t w[4][32], uint32_t what)
 {
     volatile struct my *m = M;
-    uint32_t w[4][32], what = fetch(w), path = path_now(), code;
+    uint32_t path = path_now(), code;
     if (!what) return;
     if (!front() || (path != 2u && path != 8u && path != 9u) || m->stage != REST || S->down & BIT(K_S2)) {
-        m->n = m->valid = m->bn = m->bs[0] = m->bs[1] = m->bad = 0u;
+        m->n = m->valid = m->bn = m->bs[0] = m->bs[1] = m->bad = m->chain = 0u;
         m->seen = now;
         return;
     }
@@ -414,9 +436,11 @@ static int kit_hello(void) { return 1; }
 static void kit_step(uint32_t now)
 {
     volatile struct my *m = M;
+    uint32_t w[4][32], what = fetch(w);
+    m->pics += what & 1u;
     if (m->cfg != S->cfg[CFG_MOTORS]) { m->cfg = S->cfg[CFG_MOTORS]; m->refused = m->tripped = m->most = m->n = m->waits = m->runs = 0u; }
     change(now);
-    measure(now);
+    measure(now, w, what);
     show(now);
 }
 

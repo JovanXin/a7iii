@@ -131,7 +131,7 @@ class Clip:
         sys.path[:0] = [str(LABDIR / "t/follow")]
         import data
         o = data.load(name)
-        self.pk = {w: {int(math.floor(x + .125)): [int(q) for q in v] for x, v in zip(*o.pk[w])} for w in range(4)}
+        self.pk = {w: {int(round(x - .25 - w / 4)): [int(q) for q in v] for x, v in zip(*o.pk[w])} for w in range(4)}     # 0, 1, 2, 3 of a picture in this order
         self.first = max(min(q) for q in self.pk.values())
         self.length = min(max(q) for q in self.pk.values()) - self.first
 
@@ -155,12 +155,12 @@ class World(Kit):
             self.poke(COPY[n], PAGES[n])
             self.poke(SENT[n], PAGES[n])
         self.poke(COPY[21] + 0x48, b"\1\2\3\4")                        # the one difference that Sony never sent
-        self.poke(PLACE, struct.pack("<HH", 0, 22))
+        self.poke(PLACE, struct.pack("<HH", 0xFFFF, 22))                # as in the virtual camera, where Sony's program really runs
         self.sony, self.chip = Sender(self.ram), Chip(PAGES)
         self.stock, self.stock_loop, self.chip.seen = self.camera_side(), self.chip.loop(), []
 
     def camera_side(self):
-        return self.phys(0x0467E000, 0x3000), self.phys(LIST, 0xC0), self.phys(PLACE + 2, 2)
+        return self.phys(0x0467E000, 0x3000), self.phys(LIST, 0xC0), self.phys(PLACE, 4)
 
     def _svc(self, u, intno, x):
         super()._svc(u, intno, x)
@@ -199,6 +199,7 @@ def camera(mod=MOD, auto=True, values=None, start=1200, others=None, **k):
     return kit_tests.camera(mod, auto=auto, values=values, start=start, others=others, **k)
 
 
+camera_sim.STUB_AT[VIEW + 0x2EDDB2] = lambda c: c.ret(c.phys(T_REC, 1)[0])     # WrapperSettingUtil::isMovieRecording: Motion Log asks it
 kit_tests.Kit = World                                                  # everything that is tested there gets the chip too
 S2_SONY, S2_CALM = (12, 14, 8, 20, 22, 15, 10, 8, 6, -17, -17, -12), (12, 14, 8, 6, 6, 4, 14, 14, 10, -17, -17, -12)
 S1_SONY, S0_SONY = (15, 13, 18, 6, 6, 4, 8, 8, 8, -23, -18, -18), (5, 5, 5, 4, 3, 4, 6, 5, 5, -10, -9, -7)

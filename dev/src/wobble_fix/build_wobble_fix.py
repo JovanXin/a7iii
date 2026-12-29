@@ -11,4 +11,4 @@ from lab_kit_build import build  # noqa: E402
 SETTINGS = ["Motors:0:Sony|Calm", "Show wobble:1:Off|On"]
 
 if __name__ == "__main__":
-    build("Wobble Fix", "WobbleFix", HERE / "wobble_fix.c", SETTINGS, my=520)
+    build("Wobble Fix", "WobbleFix", HERE / "wobble_fix.c", SETTINGS, my=540)

@@ -4,8 +4,8 @@
   rawtest.py FOLDER_OR_CARD [more folders, for example the second card] --out FOLDER
 
 Reads RTnnnnTB.TXT and the RTnnnnK?.RAW files beside it (only reads them). For each test it writes a preview (PNG) and a DNG for Lightroom or
-Resolve of every picture in a format that can be read today (K2 = Sony's normal compressed RAW, K0 = uncompressed), and prints which RAW films
-the memory cards could keep up with. K1, K3 and K4 are Sony's smaller formats: nobody has a decoder yet, the files are needed to write one.
+Resolve of every picture in a format that can be read (K2 = Sony's normal compressed RAW, K0 = uncompressed, K1 and K4 = half size), and prints which
+RAW films the memory cards could keep up with. K3 is left out: it needs more room than K2, and its file holds only the upper half of the picture.
 
 Each picture lies in memory as two halves side by side, one from each half of the chip, and both hold a strip of the middle. The tool finds that
 strip by itself and joins the halves.
@@ -14,7 +14,7 @@ import argparse, pathlib, re, sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "rawvideo"))
-import rawvideo as rv
+import rawvideo as rv, half
 
 LEFT_HALF = {0x13: 2752}                      # pixels of the left half where the halves are not equal (Sony's set-up, simulated)
 KINDS = {0: "uncompressed", 1: "half size, with curve", 2: "Sony's normal compressed RAW", 3: "three quarters", 4: "half size, straight"}
@@ -48,7 +48,10 @@ def reserved(path):
 
 
 def load(path, kind, w, h):
-    """Numbers as stored, and the table that turns them into the 14-bit scale (None: they are that scale)."""
+    """Numbers as stored (None: a damaged half-size file), and the table that turns them into the 14-bit scale (None: they are that scale)."""
+    if kind in half.KINDS:
+        px, bad = half.decode(path.read_bytes(), w, h)
+        return (None if bad else px), half.table(kind)
     b = np.fromfile(path, np.uint8, w * h * 2 if kind == 0 else w * h)
     if len(b) < (w * h * 2 if kind == 0 else w * h): raise SystemExit(f"{path.name} is too short: {len(b)} bytes")
     if kind == 2: return rv.craw2_codes(b.tobytes(), w, h) * 2, rv.sony_curve()       # 11-bit codes, the curve has 4096 steps
@@ -109,15 +112,18 @@ def one(tb, places, out, say=print):
         w, h = int(p["width"]), int(p["height"]); size = (w, h); f = find(p["file"])
         if p["saved"] != "0" or not f: say(f"  K{kind} ({KINDS[kind]}): taken in {p['done_ms']} ms, " + ("the file is missing here." if p["saved"] == "0" else f"not saved, error {p['saved']}.")); continue
         if f.stat().st_size != int(p["bytes"]): say(f"  K{kind}: the file has {f.stat().st_size} bytes instead of {p['bytes']}."); continue
-        if kind not in (0, 2): say(f"  K{kind} ({KINDS[kind]}): {f.stat().st_size / 1e6:.1f} MB, kept for writing the decoder."); continue
-        px, table = load(f, kind, w, h); lin = table[px] if table is not None else px; left = LEFT_HALF.get(mode, w // 2)
+        if kind not in (0, 1, 2, 4): say(f"  K{kind} ({KINDS[kind]}): {f.stat().st_size / 1e6:.1f} MB, not read (this kind needs more room than K2, and the file holds only the upper half)."); continue
+        px, table = load(f, kind, w, h)
+        if px is None: say(f"  K{kind} ({KINDS[kind]}): the file is damaged, no picture made."); continue
+        lin = table[px] if table is not None else px; left = LEFT_HALF.get(mode, w // 2)
         over, sure = overlap(lin, left)
         if sure < 1.5: say("  The middle strip could not be found for sure (too little detail in the scene?): halves simply put side by side."); over = 0
         px, lin = join(px, left, over), join(lin, left, over); name = out / f"RT{no}K{kind}"
         preview(lin, name.with_suffix(".png")); name.with_suffix(".dng").write_bytes(rv.dng_bytes(rv.Frame(px, table), 0, rv.parse_fps("23.976")))
         done[kind] = lin; say(f"  K{kind} ({KINDS[kind]}): {px.shape[1]} x {px.shape[0]} after joining (the halves share {over} pixels), darkest {np.percentile(lin, .1):.0f}, brightest {np.percentile(lin, 99.9):.0f} of 16383 -> {name.name}.png, .dng")
-    if len(done) == 2 and done[0].shape == done[2].shape:
-        a, b = (done[k][::4, ::4].astype(np.float32).ravel() for k in (0, 2)); say(f"  K0 and K2 show the same scene: agreement {np.corrcoef(a, b)[0, 1]:.3f} (1 = the same, the camera stood still).")
+    for k in sorted(done):
+        if 2 in done and k != 2 and done[k].shape == done[2].shape:
+            a, b = (done[x][::4, ::4].astype(np.float32).ravel() for x in (k, 2)); say(f"  K{k} and K2 show the same scene: agreement {np.corrcoef(a, b)[0, 1]:.3f} (1 = the same, the camera stood still).")
     sp = [x for x in r if x[""] == "speed"]; mbs = lambda n, ms: int(n) / max(int(ms), 1) / 1000; speeds = []; single = {}
     for x in sp:
         if "slot" in x and x["result"] == "0": single[x["slot"]] = int(x["bytes"]); speeds.append((f"slot {x['slot']} alone", mbs(x["bytes"], x["ms"])))

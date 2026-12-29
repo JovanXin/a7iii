@@ -17,6 +17,7 @@ sys.path[:0] = [str(HERE), str(HERE.parents[2] / "tools/motion")]
 import motion_gyroflow as mg                              # noqa: E402
 
 SIZE, PER_S = {1: 2, 2: 8}, {1: 2000.0, 2: 2000 / 3}             # numbers in one record, records per second
+KIND = {0: -1.65, 1: -0.07, 2: -0.02, 3: 0.0}              # where the packets of a picture end, in records after its last one (two clips)
 WIN = 60                                                  # pictures in one stretch when the two clocks are compared
 
 
@@ -53,6 +54,250 @@ class Log(mg.Log):
             raise ValueError("damaged")
 
     def line_up(self):
+        """One clock for the whole recording where that works (667/s), else piece by piece."""
+        self.not_dated, self.how = 0, "one clock"
+        runs = self.one_clock() if self.mode == 2 else []
+        if not runs:
+            self.how, runs = "piece by piece", self.by_pieces()
+        return runs
+
+    # ---- one clock for the whole recording (667/s) ----
+    # A record is 8 words: up/down, left/right, A, B, ?, tilt, 8, ?.  A, B and 8 stay the same all the time, so every packet shows
+    # by itself with which word of a record it begins.  And the chip fills its packets by a steady clock: the packet of place s ends
+    # at record floor(rate x s + b), b one number per kind of packet.  Together: which record each packet holds, also after a gap.
+    EDGE = 0.04                                           # part of a picture; as in among()
+
+    def columns(self):
+        """The three constant words and their columns, from the packets themselves: [(column, value)] or None."""
+        words = [v for _, w, v in self.parts if w == 2 and len(v) >= 16]      # this kind ends with a whole record
+        if len(words) < 20:
+            return None
+        last = [v[-8:] for v in words]
+        const = [(c, last[len(last) // 2][c]) for c in (2, 3, 6) if len({v[c] for v in last}) == 1]
+        return const if len(const) == 3 and len({v for _, v in const}) == 3 else None
+
+    @staticmethod
+    def rows_of(at, got):
+        """The words as rows of records; only records whose up/down, left/right and tilt are all there."""
+        table = {}
+        for k in at:
+            for j, x in enumerate(got[k][1]):
+                r, c = divmod(at[k] + j, 8)
+                table.setdefault(r, [None] * 8)[c] = x
+        return {r: x for r, x in table.items() if None not in (x[0], x[1], x[5])}
+
+    def picture_at(self, x, column):
+        """The picture's own number (60/s), read between the pictures along a smooth curve."""
+        n = math.floor(x)
+        if not hasattr(self, "by_number"):
+            self.by_number = dict(zip(self.number, self.pics))
+        p = [self.by_number.get(m) for m in (n - 1, n, n + 1, n + 2)]
+        if p[1] is None or p[2] is None:
+            return 1e6
+        q1, q2, u = p[1][column], p[2][column], x - n
+        q0, q3 = p[0][column] if p[0] else q1, p[3][column] if p[3] else q2
+        return q1 + 0.5 * u * (q2 - q0 + u * (2 * q0 - 5 * q1 + 4 * q2 - q3 + u * (3 * (q1 - q2) + q3 - q0)))
+
+    def fit_pictures(self, table, rate, b3):
+        """Where the pictures' own numbers sit among the records: readings of the same chip, so they fit nearly exactly somewhere.
+        (how far off, records later than the end of the picture's last packet, swapped?, sign, sign)"""
+        pics = dict(zip(self.number, self.pics))
+        best = None
+        for swap in (0, 1):
+            for su in (1, -1):
+                for ss in (1, -1):
+                    for d in range(-60, 121):          # quarters of a record
+                        e, m = 0.0, 0
+                        for n, p in list(pics.items())[::3]:
+                            x = rate * n + b3 + d / 4
+                            j = math.floor(x)
+                            q, z = table.get(j), table.get(j + 1)
+                            if q and z:
+                                u = x - j
+                                e += min(60, abs(su * (q[swap] * (1 - u) + z[swap] * u) - p[mg.UP]))
+                                e += min(60, abs(ss * (q[1 - swap] * (1 - u) + z[1 - swap] * u) - p[mg.SIDE]))
+                                m += 1
+                        if m > len(pics) / 6 and (best is None or e / m < best[0]):
+                            best = (e / m, d / 4, swap, su, ss)
+        if best is None or best[0] > 12:
+            return None
+        return best
+
+    def one_clock(self):
+        const = self.columns()
+        if not const:
+            return []
+        const = dict(const)
+
+        def begins(v):
+            fit = [c for c in range(8) if all(x == const[(j + c) % 8] for j, x in enumerate(v) if (j + c) % 8 in const)]
+            return fit[0] if len(fit) == 1 and len(v) >= 9 else None
+        self.words_in = sum(len(v) for *_, v in self.parts)
+        # Which place each packet has.  It is the newest of its kind when seen, so it is less than one picture old: the time leaves one
+        # place, or two within EDGE of the moment when the next one comes.
+        sure, open_, self.unread = {}, [], 0
+        for s, w, v in self.parts:
+            if not v:
+                continue
+            c = begins(v)
+            if c is None:
+                self.unread += len(v)
+                continue
+            y = (s - self.start) / self.step - mg.WHEN[w]
+            n = math.floor(y)
+            can = [m for m in (n - 1, n, n + 1) if m - self.EDGE <= y <= m + 1 + self.EDGE and m >= 0]
+            (open_ if len(can) > 1 else sure.setdefault(4 * can[0] + round(4 * mg.WHEN[w]), []) if can else []).append((can, round(4 * mg.WHEN[w]), c, v) if len(can) > 1 else (c, v))
+        for k in [k for k, r in sure.items() if len(r) > 1]:              # two packets claim one place: neither is certain by its time
+            for c, v in sure.pop(k):
+                n = k // 4
+                open_.append(([m for m in (n - 1, n, n + 1) if m >= 0], k % 4, c, v))
+        got = {k: r[0] for k, r in sure.items()}
+        places_sure = set(got)
+        # The clock, from the longest piece without a gap outwards.
+        rate = PER_S[2] * self.beat
+        pieces, last = [], None
+        for k in sorted(places_sure):
+            if last is None or k != last + 1 or (pieces[-1][-1][2] + len(pieces[-1][-1][3])) % 8 != got[k][0]:
+                pieces.append([])
+            pieces[-1].append((k, k % 4, *got[k]))
+            last = k
+        if not pieces:
+            return []
+        long = max(pieces, key=len)
+        if len(long) < 16:
+            return []
+        at, end = {}, long[0][2]
+        for k, _, c, v in long:
+            at[k] = end                                   # number of the first word, counted from a whole record
+            end += len(v)
+
+        def ends(k):
+            return (at[k] + len(got[k][1])) / 8
+
+        def clock(keys):
+            """b per kind of packet, and the rate. The ends are rounded down to whole records, so what is left over is spread evenly
+            over one record and its mean is what counts. The rate by the clock of the clip is right to a few millionths (both clips);
+            a long recording measures it itself."""
+            r = rate
+            for _ in range(8 if max(keys) - min(keys) > 960 else 1):
+                e = {w: [ends(k) - r * k / 4 for k in keys if k % 4 == w] for w in range(4)}
+                base = statistics.mean(x - KIND[w] for w in e for x in e[w])
+                b = {w: statistics.mean(e[w]) if len(e[w]) > 100 else base + KIND[w] for w in e}
+                if max(keys) - min(keys) > 960:
+                    x = [(k / 4, ends(k) - r * k / 4 - b[k % 4]) for k in keys]
+                    mx = statistics.mean(p for p, _ in x)
+                    r += sum((p - mx) * q for p, q in x) / sum((p - mx) ** 2 for p, _ in x)
+            return r, b
+        rate, b = clock(list(at))
+        self.spread, again = 0.0, []
+        for side in (1, -1):
+            todo = sorted((k for k in got if k not in at and (k > long[-1][0]) == (side > 0)), reverse=side < 0)
+            for i, k in enumerate(todo):
+                c, v = got[k]
+                want = 8 * (rate * k / 4 + b[k % 4]) - len(v)
+                first = round((want - c) / 8) * 8 + c
+                off = (first - want) / 8
+                ok = [first + 8 * d for d in (-1, 0, 1) if abs(off + d) <= 0.56]
+                if len(ok) > 1:                           # on the edge between two records: a neighbour tells
+                    ok = [o for o in ok if k - 1 in at and at[k - 1] + len(got[k - 1][1]) == o or k + 1 in at and o + len(v) == at[k + 1]] or ok
+                clash = k - 1 in at and at[k - 1] + len(got[k - 1][1]) != ok[0] if ok else True
+                clash = clash or (k + 1 in at and ok and ok[0] + len(v) != at[k + 1])
+                if len(ok) != 1 or clash:
+                    again.append((k, c, v))
+                    continue
+                at[k] = ok[0]
+                self.spread = max(self.spread, abs((ok[0] - want) / 8))
+                if i % 25 == 24 or i < 100 and i % 5 == 4:
+                    rate, b = clock(sorted(at, key=lambda q: abs(q - k))[:900])
+        for k, c, v in again:                             # does not fit the clock there: its place is open again
+            del got[k]
+            open_.append(([m for m in (k // 4 - 1, k // 4, k // 4 + 1) if m >= 0], k % 4, c, v))
+        rate, b = clock(list(at))
+        self.records_per_picture, self.packet_ends = rate, b
+        raw = self.rows_of(at, got)
+        fit = self.fit_pictures(raw, rate, b.get(3, 0.0))
+        if fit is None:
+            return []
+        self.fits = fit
+        zero = b.get(3, 0.0) + fit[1]
+        _, _, swap, su, ss = fit
+
+        def begin(k, c, v):
+            """The first word of a packet that begins with column c, if it has place k; None if the clock does not allow it."""
+            want = 8 * (rate * k / 4 + b[k % 4]) - len(v)
+            first = round((want - c) / 8) * 8 + c
+            return first if abs(first - want) / 8 <= 0.56 else None
+
+        def off(first, v):
+            """How far its up/down and left/right are from the pictures' own numbers, in steps."""
+            e = []
+            for j, x in enumerate(v):
+                rec, c = divmod(first + j, 8)
+                if c < 2:
+                    row = mg.UP if c == swap else mg.SIDE
+                    e.append(abs((su if row == mg.UP else ss) * x - self.picture_at((rec - zero) / rate, row)))
+            return statistics.mean(e) if e else 1e9
+        # Now the packets whose time leaves more than one place: what they hold has to tell, clearly, or they stay out.
+        self.by_time, self.by_content = len(at), 0
+        usual = statistics.median(off(at[k], got[k][1]) for k in list(at)[::7])
+        while True:
+            found = []
+            for q in open_:
+                can, w, c, v = q
+                tries = []
+                for m in can:
+                    k = 4 * m + w
+                    if k in got:
+                        continue
+                    o = begin(k, c, v)
+                    joins = o is not None and all([k - 1 not in at or at[k - 1] + len(got[k - 1][1]) == o, k + 1 not in at or at[k + 1] == o + len(v)])
+                    if joins:
+                        tries.append((off(o, v), k, o))
+                tries.sort()
+                others = [p for p in open_ if p is not q and p[1] == w and set(p[0]) & set(can)]
+                if tries and tries[0][0] <= 4 * usual + 6 and (tries[1][0] > 2 * tries[0][0] + 4 if len(tries) > 1 else not others or tries[0][0] < 2 * usual + 2):
+                    found.append((tries[0], q))
+            if not found:
+                break
+            (_, k, o), q = min(found, key=lambda x: x[0])
+            at[k], got[k] = o, (q[2], q[3])
+            open_ = [p for p in open_ if p is not q]
+            self.by_content += 1
+        # The same question to all the others: does a packet fit much better one picture earlier or later?
+        self.moved, gone = [], 0
+        for k in list(at):
+            c, v = got[k]
+            e = off(at[k], v)
+            for d in (-4, 4):
+                o = begin(k + d, c, v)
+                if k + d not in at and o is not None and e > 4 * usual + 6 and off(o, v) < e / 3:
+                    self.moved.append(k / 4)
+                    o = begin(k + d, c, v)
+                    if all([k + d - 1 not in at or at[k + d - 1] + len(got[k + d - 1][1]) == o, k + d + 1 not in at or at[k + d + 1] == o + len(v)]):
+                        at[k + d], got[k + d] = o, (c, v)
+                    else:
+                        gone += len(v)
+                    del at[k], got[k]
+                    break
+        table = {r: (su * x[swap], ss * x[1 - swap], x[5]) for r, x in self.rows_of(at, got).items()}
+        self.table, self.zero = table, zero
+        self.at, self.got = at, got
+        self.not_dated = gone + sum(len(q[3]) for q in open_) + self.unread
+        out = []
+        for r in sorted(table):
+            if not out or r != out[-1][-1] + 1:
+                out.append([])
+            out[-1].append(r)
+        first = min(at) / 4 - 0.5
+        runs = []
+        for rows in out:
+            rows = [r for r in rows if (r - zero) / rate >= first]
+            if rows:
+                runs.append(([(r - zero) / rate for r in rows], *([table[r][c] for r in rows] for c in (0, 1, 2))))
+        self.left_out, self.short = self.not_dated, 0
+        return runs
+
+    def by_pieces(self):
         """The words of all packets as records with their place among the pictures. Every picture's own up/down and left/right are
         one of the chip's readings too, so they tell where in the stream each picture belongs, how the words are paired, which is
         which and with what sign. A lost packet starts a new run. Returns [(places, up/down, left/right, tilt or None)]."""

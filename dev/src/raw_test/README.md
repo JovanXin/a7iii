@@ -2,12 +2,9 @@
 
 For the Sony A7 III (ILCE-7M3), firmware 4.04. Lives in the camera's memory only: take the battery out and it is gone.
 
-**This is a test, not a RAW film mode. It has never run on a camera.** It answers three questions that nothing on the Mac can answer:
-1. Does the camera hand out a RAW picture while it is in 4K movie mode?
-2. How fast are your two memory cards when they are filled straight from the camera's memory, one at a time and both at once?
-3. How does Sony's half-size RAW look, and how is it packed? (The same still scene is saved in five formats.)
+**It ran on this camera on 28 December 2026 and worked:** five of five RAW pictures came out of the 4K movie mode (Super 35, 24p), and it measured both cards: 80 MB/s in slot 1, 72 in slot 2, 152 with both at once.
 
-What we expect if it works, calculated: 4K 24p RAW at 3840 x 1920 (2:1) in Sony's normal, readable format on both cards together, or 4K 24p and 30p in the half-size format on slot 1 alone.
+You only need it again for new cards, or as a check if RAW Film does something odd. Not tried yet on the camera: full frame 4K and 30p.
 
 ## Before you start
 - Two memory cards **without anything important on them**: this is a new way of writing to a card. The fast one goes into slot 1, with 1 GB free; 200 MB free on the other.
@@ -15,14 +12,14 @@ What we expect if it works, calculated: 4K 24p RAW at 3840 x 1920 (2:1) in Sony'
 - RAW Probe, Pre-Capture and Motion Log OFF.
 
 ## Part 1: the card speed only (2 minutes, no RAW picture is taken)
-1. Mode dial on **Movie**. File Format **XAVC S 4K**, Record Setting **24p**.
+1. File Format **XAVC S 4K**, Record Setting **24p**. Then the mode dial on **P** (photo): switched ON in movie mode, the test starts while the menu is still open and stops with `INTERRUPTED` when you leave it.
 2. MENU, tab **MODS**, open **RAW Test**. Pictures: **None**. Card speed test: **Yes**. Mod Status: **ON**. Leave the menu.
-3. Do nothing. After 3 seconds the box says `CARD SPEED`, then `DONE - 0 PICTURES SAVED`.
+3. Mode dial on **Movie**, then hands off. After 3 seconds the box says `CARD SPEED`, then `DONE - 0 PICTURES SAVED`.
 4. Mod Status **OFF**.
 
 ## Part 2: RAW pictures (5 minutes)
 5. In the camera menu set **APS-C/Super 35mm** to **On** (this makes 4K use the middle of the sensor: the size that can work as a film).
-6. RAW Test: Pictures **All 5 kinds**, Card speed test **No**, Mod Status **ON**. Leave the menu, do not touch the camera.
+6. Dial on **P**. RAW Test: Pictures **All 5 kinds**, Card speed test **No**, Mod Status **ON**. Leave the menu, dial on **Movie**, hands off.
 7. The box counts: `HOLD STILL - PICTURE 1 OF 5`, `SAVING 1 OF 5` and so on. The live picture may blink once per picture. At the end: `DONE - 5 PICTURES SAVED`.
 8. Set **APS-C/Super 35mm** to **Off** and leave the menu: the same runs again for the full sensor. Then Record Setting **30p**: once more.
 9. Mod Status **OFF**. Switch the camera off, take both cards out.
@@ -34,12 +31,13 @@ What we expect if it works, calculated: 4K 24p RAW at 3840 x 1920 (2:1) in Sony'
 ~/a7iii-lab/re_venv/bin/python ~/a7iii-lab/tools/raw4k/rawtest.py ~/Desktop/rawtest --out ~/Desktop/rawtest_pictures
 ```
 
-It writes the pictures (PNG to look at, DNG for Lightroom or Resolve) and prints the card speeds and which RAW films they allow. Keep all files, also K1, K3 and K4: they are needed to write the decoder.
+It writes the pictures (PNG to look at, DNG for Lightroom or Resolve) and prints the card speeds and which RAW films they allow. It shows kinds 0, 1, 2 and 4 (1 and 4 are the half-size ones). K3 is left out: that format turned out not to be usable.
 
 ## If the box says something else
 | Text | What to do |
 |---|---|
 | **`STOP - TAKE THE BATTERY OUT`** | Take the battery out, before anything else. A picture was started and never finished; the chip may still be writing. Nothing is damaged. Tell me, and keep the files. |
+| `INTERRUPTED` | You touched the camera or left the menu during the test. OFF, then from step 6 again. |
 | `STOPPED, ERROR 6` | The camera had no memory to spare. Nothing was asked of the chip. |
 | `STOPPED, ERROR 7` | The camera was using its RAW part itself. Switch the mod OFF and ON once more. |
 | `STOPPED, ERROR 8` | The camera did not take the request within half a second. Everything was put back. |

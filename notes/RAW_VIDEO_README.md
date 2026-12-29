@@ -1,22 +1,34 @@
 # Raw video on the Sony A7 III: start here
 
-For an agent that joins this work. Snapshot of 28 December 2026, 12:00, firmware 4.04 (ILCE-7M3).
-This is a map, not a second set of notes. If it disagrees with `notes/raw4k.md`, the notes win: fix this file.
+For an agent that joins this work. Updated 28 December 2026, 19:10, firmware 4.04 (ILCE-7M3).
+This is a map, not a second set of notes. If it disagrees with `notes/raw4k.md`, the notes win: fix this file. Plain version for the owner: `notes/how_raw_video_works.md`.
 
 **Goal (owner):** film raw video in normal video recording mode. The red button starts and stops it, Sony's normal clip records at the same time. Super 35 4K and full frame, 24p and 30p. Both memory cards may be used.
 
-**State: no raw picture has ever come out of the real camera.** Everything below is read in Sony's code, simulated or calculated.
+**State, 28 Dec, 19:10: RAW FILM HAS RUN ON THE OWNER'S REAL CAMERA [CAM].** Three films by the red button, 1,005 raw frames, none lost, the normal clips beside them undamaged. Build 8, pack `raw_film_1`, clip at 60M in slot 1:
+
+| Film (`~/a7iii-lab/films/`, read only) | Frames | Lost | Fewest free slots |
+|---|---|---|---|
+| 1: Super 35 4K 24p, half size | 182 (7.6 s) | 0 | 21 of 54 |
+| 2: the same, normal format (kind 2) | 50 (2.05 s) | 0 | 0 of 27, ended itself |
+| 3: Super 35 4K 24p, half size | 773 (32.2 s) | 0 | 23 of 54 |
+
+- **The cards gave 120 MB/s in the films, 113.5 are needed: 6 % in hand.** RAW Test's 152 (slot 1 about 80, slot 2 72) holds only for large writes: every write call costs about 10 ms on top. Build 10 therefore writes up to 22 MB per call: about 133 MB/s [SIM].
+- **Build 10 is the next one for the camera: pack `~/a7iii-mods/experimental/raw_film_2`** (28 Dec, 19:08; RawFilm.mod 7723953e). Checked by two sessions in simulators and the virtual camera; not loaded into the camera yet. Same source in `dev/src/raw_film_next` (frozen) and `dev/src/raw_film`.
+- Not run on the camera: 30p, full frame, HD, films over 32 s, heat over minutes.
 
 | Piece | State |
 |---|---|
 | Raw output in every frame, normal picture still on | works in the virtual camera (HD and 4K; also while a clip records in HD and full frame 4K) |
-| RAW Test mod: five single pictures and card speed | fixed build in `dev/src/raw_test/build`; the pack still holds the older one, see section 5 |
-| RAW Film mod: the real recorder | builds, test bench being written, never run anywhere |
-| Mac tool for RAW Test files | works on made-up files |
-| Mac tool for RAW Film files in 4K | not written |
-| Decoder for half-size raw | impossible until real files exist |
+| RAW Test mod: five single pictures and card speed | **worked on the real camera, 28 Dec**, pack `~/a7iii-mods/experimental/raw_test_2` |
+| RAW Film build 8 | **worked on the real camera, 28 Dec**, pack `~/a7iii-mods/experimental/raw_film_1`. Its source is in the pack, `src/raw_film` |
+| RAW Film build 10 | `dev/src/raw_film_next`: larger writes, trial picture, clean end when Sony refuses. Tested in simulators and the virtual camera. **Pack `raw_film_2`, waiting for the owner** |
+| RAW Film with 200 MB more memory, and a film that ends with the clip's last picture | `dev/src/raw_film_m`, for later. 30p whole 38 to 44 s, 2:1 no limit [SIM]. Conditions: `raw4k.md`, "NEXT BUILD" |
+| Mac tool for RAW Test files | works on the real files (kinds 2 and 0) |
+| Mac tool for RAW Film files in 4K | `tools/rawvideo/rawfilm.py`, also half size; reads the real films |
+| Decoder for half-size raw | done: `tools/rawvideo/half.py` + `half.c`. 0 contradictions in all 955 real half-size film frames |
 
-Proof marks used here and in the notes: [CODE] read in Sony's program, [SIM] parts of Sony's code in a simulator, [VC] Sony's whole software in the virtual camera, [CALC] arithmetic, [OTHERS] measured or claimed by other people, [OPEN].
+Proof marks used here and in the notes: [CAM] the owner's camera, [CODE] read in Sony's program, [SIM] parts of Sony's code in a simulator, [VC] Sony's whole software in the virtual camera, [CALC] arithmetic, [OTHERS] measured or claimed by other people, [OPEN].
 
 ## 1. Rules
 Read `~/a7iii-lab/BRIEF.md` first. The ones that matter most here:
@@ -53,8 +65,9 @@ Frame objects: VA `0x643496BC` + i x `0xEB8`, i = 0..11. Physical address = VA -
 | +0xe29 (byte) | **write last:** 1 = raw wanted |
 
 - Write only when the object is in use and +0x16c is 0, at the SECOND look. Written before Sony's preparation it is wiped. Written while Sony reads it, the frame is refused (0x2406), but an address of 0 has already reached the raw output: that is the dangerous case.
-- The gap is one frame: 41.7 ms at 24p, 33.4 at 30p, 16.7 at 60p [CODE, CALC]. RAW Film uses only the first 40 % and gives up on that frame if it is late.
+- The gap is one frame: 41.7 ms at 24p, 33.4 at 30p, 16.7 at 60p [CODE, CALC]. RAW Film gives up on a frame if it is late, and stays 5 ms and 30 % of a frame away from Sony's set-up. **Never make that distance smaller:** a mark that appears during the set-up would crash the camera software [CODE].
 - A size one page too small gives 0x2406: that frame is lost, the camera goes on [VC].
+- **A refusal shows only in byte +0xe70 = 1** of the frame object. Each one costs about 5 frames of the clip, and at the 12th without 21 good frames in between Sony's software stops the camera. Open Gate 3:2 causes refusals: it must be OFF. Build 8 does not check for refusals; build 9 on ends the film at the first one [CODE, SIM].
 - Finished = the object was given back AND Sony's lock object (VA `0x643AB4AC`) named the address. A slot stays busy for 2.4 to 3 frames.
 - Path word at PA `0x04339E28`: 2 photo live view, 8 movie standby, 9 recording.
 
@@ -65,7 +78,8 @@ Sony's one-shot request record at VA `0x640E4EF8`. It drops the normal picture f
 - **Only through Sony's memory manager** (`mcmn_dmm_alloc`, `_getextent`, `_getunithandle`, `_free`). Never write to a fixed address, never read or write 0x80000000 and above with the processor.
 - Ask only for a unit the list shows as free: a taken one blocks for up to 10 s, and other parts of the camera wait too. List: `/proc/udm/dmm_units`, fetched with ONE large read (small reads give an incomplete list).
 - Movie standby: the 1 GB raw area is empty. Unit 0x5056e = 48 MB, 14 at once = 672 MB.
-- **While a clip records in HD: 526 MB of it is taken** and 0x5056e cannot be had. Free then: unit 0x36e (200 MB) and the second places of 0x36f and 0x371 (100 MB each) = 400 MB = 42 Super 35 frames, 1.75 s at 24p.
+- **While a clip records in HD: 526 MB of it is taken** and 0x5056e cannot be had. Free then: unit 0x36e (200 MB) and the second places of 0x36f and 0x371 (100 MB each) = 400 MB.
+- **RAW Film uses 248 MB:** 0x36e (200 MB at 99c00000) and one 0x5056e (48 MB at 84000000). The second places of 0x36f and 0x371 were free in all three real clips, but no raw picture has been written there on the camera yet.
 - Hold nothing while the mod is only armed. Reserve after the path word is 9, give everything back when the clip stops.
 
 ### Saving
@@ -75,10 +89,10 @@ Sony's one-shot request record at VA `0x640E4EF8`. It drops the normal picture f
 ## 3. Formats, sizes and what fits
 | Kind | Bytes per pixel | Can the Mac read it? |
 |---|---|---|
-| 0 | 2, uncompressed | yes in our tool; position of the bits in the word not seen on real data |
-| **2** | 1, Sony's normal compressed raw | should: same tone curve as ARW files; the packing is assumed |
-| 1, 4 | 0.5, "half size" | **no decoder exists**, quality unknown |
-| 3 | 0.75 | no |
+| 0 | 2, uncompressed | yes, clean picture from the real camera |
+| **2** | 1, Sony's normal compressed raw | yes, clean picture from the real camera: packed like an ARW file, same tone curve |
+| 1, 4 | 0.5, "half size", 10 bit | **yes.** Kind 1 is the better one, above all in the shadows. Packing error about a sixth of the sensor noise in one rather dark test picture; bright scenes, fine texture and movement not tested. **Must be saved from line 0:** each line builds on the ones above, lines may only be left out at the bottom |
+| 3 | 1.5, plain 12 bit | no candidate: too big. Sony's size function says 0.75, so give it 1.5 in memory or do not use it |
 
 | Mode (sensor mode) | Stored | Visible | Columns stored twice |
 |---|---|---|---|
@@ -89,49 +103,47 @@ Sony's one-shot request record at VA `0x640E4EF8`. It drops the normal picture f
 
 In 4K the chip works in two halves that both store a strip of the middle. The Mac tool finds the strip and joins them.
 
-**Rates, MB/s [CALC].** Cards [OTHERS, photo bursts]: slot 1 about 148, slot 2 about 68. Both together (216) has not been measured by anybody. Sony's own clip needs about 12.5 on top.
+**Rates, MB/s [CALC].** **The owner's cards: 120 in the real films with build 8 [CAM], about 133 expected with build 10 [SIM].** Half-size numbers for 2.4:1 and 2:1 count from line 0. Sony's own clip needs about 12.5 on top.
 
 | Picture | Kind 2 | Half size |
 |---|---|---|
-| **Super 35 24p, 2.4:1 (1600 lines)** | **167, should run on** | 83, slot 1 alone |
-| Super 35 24p, 2:1 (1920 lines) | 200, tight | 100, slot 1 alone |
-| Super 35 24p, whole height | 227, short clips | 114 |
-| Super 35 30p, 2.4:1 | 209, too tight with a clip | 104, slot 1 alone |
-| Full frame 24p, 2.4:1 (2500 lines) | 372, seconds | 186, should run on |
-| Full frame 24p, whole height | 505, seconds | 252, about 15 s |
-| HD 24p / 60p | 55 / 137, slot 1 alone | |
+| **Super 35 24p, whole height** | 227, 2 s [CAM] | **114, no limit** (32 s filmed [CAM]) |
+| Super 35 24p, 2.4:1 (1600 lines) | 167, a few seconds | 99, no limit |
+| Super 35 30p, whole height | 284, 1.4 s | 142, 17 to 26 s |
+| Super 35 30p, 2:1 (1920 lines) | 250, short | 134, 41 to 52 s |
+| Super 35 30p, 2.4:1 | 209, short | 123, no limit |
+| Full frame 24p, whole height | 505, 0.4 s | 252, 1.5 s |
+| Full frame setting 30p, whole height | 464, 0.5 s | 232, 2 s |
+| HD 24p / 60p (50p and 60p not with build 10: freeze risk, wait for the next build) | 55, no limit / 137, about 25 s | 27 / 69, no limit |
 
-Clip lengths in the notes assume 672 MB or 1 GB of buffer. Along with a clip only about 400 MB is free, so they get shorter.
+Lengths are for build 10 with the clip at 60M [SIM]; at 100M, 30p whole lasts 11 to 14 s. "No limit" = until a card is nearly full. Build 8 would last about 8 s at 30p. 30p whole height without a limit needs 95 MB/s or more in slot 1, so a V90 card [OTHERS]. Older clip lengths in the notes and in `raw10/REPORT.md` count on faster cards or more memory.
 
-**First target: Super 35 4K, 24p, 2.4:1, kind 2, both cards.**
-
-## 4. Getting there, in order
-1. **Finish the RAW Test pack** (section 5).
-2. **The owner runs RAW Test.** Part 1 is card speed only, no raw picture. Part 2 takes one still scene in all five kinds. Steps: `dev/src/raw_test/README.md`.
-3. **Read the files on the Mac:**
+## 4. What to do next, in order
+1. **Done, 28 Dec, 19:08: the pack `raw_film_2`** with build 10 (`t/raw4k/make_pack2.py BASE OUT MOD_FOLDER`).
+2. **The owner films with it.** Steps: `dev/src/raw_film_next/README.md`. 10 s at 24p, 30 s at 30p whole, a minute at 30p 2.4:1.
+3. **Read every INFO.TXT and develop the films** before anything new is built:
    ```bash
-   ~/a7iii-lab/re_venv/bin/python ~/a7iii-lab/tools/raw4k/rawtest.py ~/Desktop/rawtest --out ~/Desktop/rawtest_pictures
+   ~/a7iii-lab/re_venv/bin/python ~/a7iii-lab/tools/rawvideo/rawfilm.py SLOT1_FOLDER SLOT2_FOLDER --film 1 --out OUT_FOLDER
    ```
-   This decides the rest: is kind 2 a clean picture? How wide is the double strip really? How fast are the owner's cards, one and both?
-4. **Finish RAW Film** (`dev/src/raw_film`): test bench, then the virtual camera, then a README with numbered steps. Set the picture size and format from step 3.
-5. **Write the Mac tool for its 4K files.** File layout: `raw4k.md`, "RAW Film, the mod that is being built". In short: bare frames in `X:/RF0001/F0000000.RAW`, the number is the first frame in the file, `INFO.TXT` on each card; sort the files of both cards by number, a missing number is a lost frame. `tools/raw4k/rawtest.py` already decodes and joins 4K halves. HD needs no new tool: `tools/rawvideo/rawvideo.py frames OUT FILE --width 2016 --height 1136 --packing craw2 --fps 23.976`.
-6. **First film on the camera:** the 2 s test film in standby, then with the red button, then longer. Check for lost frames, heat and an undamaged normal clip.
-7. **Half-size decoder,** from the kind 1 and kind 2 pictures of the same scene. It opens full frame and one-card filming.
+   Check lost frames, card speed, fewest free slots, Sony's memory list, and that the normal clip decodes without a fault.
+4. Then one new thing at a time: a film of several minutes (card speed, heat), HD, full frame.
+5. Only after that the build with 200 MB more memory.
 
-If kind 2 is not a clean picture, stop at step 3 and work that out first.
+## 5. Before the owner loads anything
+- **RAW Film: `raw_film_1` is the only pack that has filmed. RAW Test: `raw_test_2`.** Do not use `tests_1228`: it holds an old RAW Test.
+- Check a new pack before anybody says "ready". The loader sends the copy inside `MLV2.TAR`, so compare that one too:
+  ```bash
+  cd PACK && shasum -a 256 -c SHA256SUMS && tar -xOf MLV2.TAR RawFilm.mod | cmp - BUILD_FOLDER/RawFilm.mod && echo same
+  ```
+- All tests in the mod's README have passed on that build, and "A7III IBIS improvement", which owns the mod, says it is ready.
 
-## 5. RAW Test: check before the owner loads it
-At 12:00 the pack `~/a7iii-mods/experimental/tests_1228` still held the OLD `RawTest.mod` (sha256 begins `6f7845662e19aefd`, no flush after each picture). Before anybody says "ready":
-```bash
-cd ~/a7iii-mods/experimental/tests_1228 && shasum -a 256 -c SHA256SUMS && cmp RawTest.mod ~/a7iii-lab/dev/src/raw_test/build/RawTest.mod && echo same
-```
-`SHA256SUMS` does not list `RawTest.mod` itself, and the loader sends the copy inside `MLV2.TAR`, so check that one too:
-```bash
-tar -xOf ~/a7iii-mods/experimental/tests_1228/MLV2.TAR RawTest.mod | cmp - ~/a7iii-lab/dev/src/raw_test/build/RawTest.mod && echo same
-```
-Also needed: all tests in the mod's README passed on that build, and "A7III IBIS improvement", which owns the mod, says it is ready.
+**Tell the owner every time:**
+- Two cards with nothing important on them, 5 GB free on each.
+- Open Gate 3:2 OFF. RAW Test, RAW Probe, Pre-Capture and Motion Log OFF first.
+- Wait for SAVED before turning the dial, pressing Play, switching off or opening the card door.
+- `STOP - TAKE THE BATTERY OUT` on the screen means battery out first, before anything else.
 
-**Tell the owner every time:** two cards with nothing important on them. `STOP - TAKE THE BATTERY OUT` on the screen means battery out first, before anything else. **Do not use the 64 GB card "Untitled"** (exFAT) until its scan for lost photos is done.
+The 64 GB card "Untitled" (exFAT) may be used again: owner, 28 Dec 2026, no lost photos on it. Formatting or deleting on any card is still the owner's call.
 
 ## 6. Building and testing
 ```bash
@@ -139,19 +151,22 @@ cd ~/a7iii-lab && source tools/kitenv.sh
 ```
 | Job | Command, from `~/a7iii-lab` |
 |---|---|
-| Build | `$PY dev/src/raw_test/build_raw_test.py`, `$PY dev/src/raw_film/build_raw_film.py` |
-| Test the finished mod in a simulated camera | `dev/src/raw_test/test_raw_test_unicorn.py`, `dev/src/raw_film/test_raw_film_unicorn.py` (being written) |
+| Build | `$PY dev/src/raw_test/build_raw_test.py`, `$PY dev/src/raw_film_next/build_raw_film.py` |
+| Test the finished mod in a simulated camera | `dev/src/raw_test/test_raw_test_unicorn.py`, `dev/src/raw_film_next/test_raw_film_unicorn.py` (16 groups) |
+| How long a film lasts, with cards like the owner's | `t/raw4k/real.py FOLDER mode fps picture format every seconds clip [seed]` |
 | Test with Sony's real frame code | `dev/src/raw_test/test_with_sony.py` |
 | Test through the real loader | `dev/src/raw_test/test_loader.py` |
 | Take a virtual camera | `zsh tools/cam.sh take NAME PACK_FOLDER`; `list`; `free NAME` |
 | Drive RAW Test in it | `t/raw4k/vc/run.py STEP ...` (place `raw4k`; steps at the top of the file) |
 | Film raw in it, with a debugger instead of a mod | `t/raw10/coord/vc_film.py` (place `raw10`) |
-| Make a pack | `t/raw4k/make_pack.py OUT` (OUT must not exist) |
+| Make a RAW Film pack | `t/raw4k/make_pack2.py BASE OUT MOD_FOLDER` |
 
 **What the virtual camera cannot show:** real pixels (it writes no raw data), card speed, memory load, heat, real timing. It takes about 68 ms per frame, so "every frame got raw" does not prove 24 fps on the real camera.
 
 ## 7. Mistakes already made: do not repeat them
 - **Rates from the 4K picture size (3936 or 4096 x 2160) are wrong.** Raw is taken before the scaler; use the stored sizes in section 3. Older sections of `raw4k.md` still show the wrong ones.
+- **Card speed from RAW Test (152 MB/s) is too high for a film:** small writes and Sony's clip take their share.
+- **Sony's kernel wakes sleepers only every 10 ms.** A 1 ms sleep really takes 10 to 20 ms.
 - **"The 1 GB raw area is free"** is only true in standby.
 - **"A thread is always too late"** was wrong: the raw set-up seen 0.25 ms after a preparation belongs to the frame before.
 - **Super 35 double strip:** 488 columns, not 448.
@@ -170,17 +185,18 @@ Ask in the session that has the context instead of starting over.
 | A7 III raw video out over cable | HDMI only, `notes/raw_external/REPORT.md`. Possible on paper; needs a 4K screen for its first check and a lossless capture box later |
 
 ## 9. Open questions
-1. Is kind 2 packed exactly like an ARW file? (RAW Test)
-2. How fast are the owner's cards, together and for minutes? (RAW Test, then a long film)
-3. Does the real camera film cleanly with the raw output on: memory load, heat, the normal clip?
-4. Which memory is free while a 4K clip records, and does a second clip land in the same places? Two fresh lists, not written up by their session yet, show only 320 MB of the raw area taken in 4K (20 MB at 81000000, 240 at 87000000, 60 at 96000000), less than in HD: `t/raw10/coord/vc/units_4k_rec1.txt`, `units_4k_rec2.txt`. Check with that session before building on it.
-5. Raw while recording in Super 35: not shown yet at 12:00.
+1. Answered: yes, kind 2 is packed like an ARW file, with the same curve.
+2. Do the owner's cards keep their speed, and does the camera stay cool, over minutes? The longest film so far is 32 s.
+3. Answered for Super 35 4K 24p: the real camera films cleanly with a normal clip alongside. Open for 30p, full frame and HD.
+4. Mostly answered: the same places were free in all three real 4K clips (section 2, Memory). Open for 30p and HD.
+5. Answered: raw while recording in Super 35 works [CAM].
 6. Does the sensor read twice as often in HD 24p/30p and Super 35 30p? Then a film keeps every second frame.
-7. How is half-size raw packed, and does it look good enough?
+7. Half size: does it look good enough in bright scenes, fine texture and fast movement? The packing is solved, and bright lamps reach full white in the real films [CAM].
 
 ## 10. Where the details are
-- `notes/raw4k.md`: main notes. Read "Where it stands" first, then the sections of 28 December from the end backwards.
-- `notes/raw10/REPORT.md`: all raw and 10-bit paths, ranked. `notes/raw10/coord_findings.md`: every address behind it.
-- `dev/src/raw_film/raw_film.c`: the header comment explains the recorder.
+- `notes/raw4k.md`: main notes. Newest section first; start at the top.
+- `notes/raw10/REPORT.md`: all raw and 10-bit paths, ranked. `notes/raw10/coord_findings.md`: every address behind it, newest at the end.
+- `notes/raw14.md`: why 14-bit raw in movie mode is not worth it. Super 35 4K and HD are 12 bit at the sensor, full-frame 4K 24p only 11.
+- `dev/src/raw_film_next/raw_film.c`: the header comment explains the recorder.
 - `notes/research_rawvideo.md`: older research (24 Dec). Where it says raw leaves through W1, it is wrong: it is W0.
 - `notes/nolan_usb_raw.md`: public ZV-E10 project with the same main chip. Background only.

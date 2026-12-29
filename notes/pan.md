@@ -5,7 +5,7 @@ Nothing here was tried on the camera. **No mod was built.**
 
 ## 1. Answer
 - **Video: no gain worth building.** The switch-off is not the loss it looked like. It triggers after 1.12 deg of turning one way, and by then Sony's 0.30 deg of travel is long used up. Never switching off leaves slightly MORE quick shake in moving shots (96 % against 92 %) and makes the picture creep on after a pan.
-- **Photos: there is a real loss, in one case only.** If a photo starts while an axis is switched off, that axis gets no stabilising for the whole exposure, and tilt is off too. Photos taken while the camera turns could be about 1.5 stops steadier up to 1/60 s [sim]. The price: real panning photos would be spoiled.
+- **Photos: there is a real loss, in one case only.** If a photo starts while an axis is switched off, that axis gets no stabilising for the whole exposure. (Corrected 28 Dec: tilt works all the same, from 1 ms into the exposure on; levers.md.) Photos taken while the camera turns could be about 1.5 stops steadier up to 1/60 s [sim]. The price: real panning photos would be spoiled.
 - The only setting that reaches it is one bit in page 4 that also picks the pull table in live view. That breaks the narrow rule, so it needs a decision, and first a test on the real camera.
 
 ## 2. What Sony does [code]
@@ -15,7 +15,7 @@ Nothing here was tried on the camera. **No mod was built.**
 - The speed rule (0x8168; page 4 +0xee, +0xef) counts only while the rest value is unknown. The rest value is unknown after the chip starts and after such a 188 deg turn, until the camera has been still for 1 s.
 
 **While off:** the size of the gyro path is 0; the place fades at 3.42/s (page 16 +0xae = ff90, in 0x6e4; measured 3.42 to 3.45). **At the end** the path starts again from 0 and the old place stays as an offset that fades at the same speed, so there is no jump.
-**Tilt** works only while neither axis is off (agent L).
+**Tilt** in video and live view works only while neither axis is off. In photos it works either way: Sony takes the flag down as the exposure starts (agent L, levers.md, 28 Dec).
 
 **Checks**
 - Detector copy against Sony's code: several runs of random steps (last one 12,000, both axes), 0 different. Replayed on the six clips: same state 96 to 99.8 % of the time.
